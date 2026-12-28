@@ -5,6 +5,11 @@ import {
   handleAdminSetUserStatus,
 } from "./admin";
 import { ensureBootstrapAdmin, handleLogin, handleLogout, handleMe, handleSignup } from "./auth";
+import {
+  handleDownloadEvidence,
+  handleExportSession,
+  handleUploadEvidence,
+} from "./evidence";
 import { handleHostsHelper } from "./hosts-helper";
 import { isDashboardHost, isPortalHost, requestHost } from "./hosts";
 import { htmlResponse } from "./html";
@@ -36,12 +41,26 @@ function matchAdminUserPath(pathname: string): { userId: string; action: string 
   return { userId: decodeURIComponent(match[1] ?? ""), action: match[2] ?? null };
 }
 
-function matchSessionPath(pathname: string): { sessionId: string; action: string | null } | null {
-  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock|notes))?$/);
+function matchSessionPath(
+  pathname: string,
+): { sessionId: string; action: string | null; evidenceId: string | null } | null {
+  const evidence = pathname.match(/^\/api\/sessions\/([^/]+)\/evidence\/([^/]+)$/);
+  if (evidence) {
+    return {
+      sessionId: decodeURIComponent(evidence[1] ?? ""),
+      action: "evidence-item",
+      evidenceId: decodeURIComponent(evidence[2] ?? ""),
+    };
+  }
+  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock|notes|evidence|export))?$/);
   if (!match) {
     return null;
   }
-  return { sessionId: decodeURIComponent(match[1] ?? ""), action: match[2] ?? null };
+  return {
+    sessionId: decodeURIComponent(match[1] ?? ""),
+    action: match[2] ?? null,
+    evidenceId: null,
+  };
 }
 
 async function handleDashboard(request: Request, env: AppEnv): Promise<Response> {
@@ -106,6 +125,15 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
     }
     if (request.method === "POST" && sessionPath.action === "notes") {
       return handleAddNote(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "POST" && sessionPath.action === "evidence") {
+      return handleUploadEvidence(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "GET" && sessionPath.action === "evidence-item" && sessionPath.evidenceId) {
+      return handleDownloadEvidence(request, env, sessionPath.sessionId, sessionPath.evidenceId);
+    }
+    if (request.method === "GET" && sessionPath.action === "export") {
+      return handleExportSession(request, env, sessionPath.sessionId);
     }
   }
 

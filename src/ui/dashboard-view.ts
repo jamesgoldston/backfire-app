@@ -41,8 +41,9 @@ export function dashboardHtml(): string {
     h2 { margin: 0 0 8px; color: var(--ink); font-size: 20px; line-height: 1.3; }
     p { margin: 0 0 16px; max-width: 68ch; }
     .muted { color: var(--muted); }
-    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
-    .stack { display: grid; gap: 24px; }
+    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; min-width: 0; }
+    .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .stack > * { min-width: 0; }
     .split { display: grid; grid-template-columns: minmax(280px, 400px) 1fr; gap: 24px; align-items: start; }
     .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .metric .label { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
@@ -54,6 +55,7 @@ export function dashboardHtml(): string {
       border: 1px solid #d6d3d1; border-radius: 8px; font: inherit; color: var(--ink); background: #fff;
     }
     input, select { height: 44px; }
+    input[type="file"] { height: auto; padding: 8px 12px; }
     textarea { min-height: 96px; padding: 12px; resize: vertical; }
     input:focus, select:focus, textarea:focus, button:focus, a:focus { outline: 3px solid rgba(194, 65, 12, 0.28); outline-offset: 2px; }
     .password-row { display: flex; gap: 8px; align-items: center; }
@@ -75,6 +77,10 @@ export function dashboardHtml(): string {
     th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { color: var(--muted); font-size: 13px; font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+    .evidence-table td.file, .evidence-table th.file { min-width: 120px; overflow-wrap: break-word; }
+    .evidence-table td.nowrap, .evidence-table th.nowrap { white-space: nowrap; }
+    .evidence-table .file-when { display: none; }
     .chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 8px; font-size: 13px; font-weight: 600; }
     .chip-ok { background: #dcfce7; color: #166534; }
     .chip-warn { background: #fef3c7; color: #92400e; }
@@ -106,6 +112,8 @@ export function dashboardHtml(): string {
     @media (max-width: 860px) {
       .split, .metrics, .grid-2, .tx-row, .account-row, .catalog, .timeline li { grid-template-columns: 1fr; }
       header, main { padding-left: 16px; padding-right: 16px; }
+      .evidence-table .col-type, .evidence-table .col-size, .evidence-table .col-added { display: none; }
+      .evidence-table .file-when { display: inline; }
     }
   </style>
 </head>
@@ -128,6 +136,8 @@ export function dashboardHtml(): string {
       notes: [],
       timeline: [],
       attachedTools: [],
+      evidence: [],
+      portalEvents: [],
       unlockUrl: "",
       confirmRevoke: false
     };
@@ -260,10 +270,11 @@ export function dashboardHtml(): string {
     function catalogCards(selectable) {
       return state.tools.map(function (tool, index) {
         const available = tool.availability === "available";
+        const startable = tool.id === "fake-institution";
         if (!selectable) {
           return '<article class="tool-card"><div class="row"><strong class="grow">' + escapeHtml(tool.name) + '</strong>' + chip(tool.availability) + '</div><p class="muted">' + escapeHtml(tool.summary) + '</p></article>';
         }
-        return '<button class="choice" type="button" data-tool="' + escapeHtml(tool.id) + '" aria-pressed="' + (available && index === 0 ? "true" : "false") + '"' + (available ? "" : " disabled") + '><div class="row"><strong class="grow">' + escapeHtml(tool.name) + '</strong>' + chip(tool.availability) + '</div><div class="muted">' + escapeHtml(tool.summary) + '</div></button>';
+        return '<button class="choice" type="button" data-tool="' + escapeHtml(tool.id) + '" aria-pressed="' + (startable && index === 0 ? "true" : "false") + '"' + (startable ? "" : " disabled") + '><div class="row"><strong class="grow">' + escapeHtml(tool.name) + '</strong>' + chip(tool.availability) + '</div><div class="muted">' + escapeHtml(tool.summary) + (available && !startable ? " Use this from a session workspace." : "") + '</div></button>';
       }).join("");
     }
 
@@ -273,9 +284,9 @@ export function dashboardHtml(): string {
       const rows = state.sessions.map(function (session) {
         return '<tr><td>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td>' + chip(session.status) + '</td><td class="num">' + escapeHtml(formatWhen(session.createdAt)) + '</td><td><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
       }).join("");
-      const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep notes and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
+      const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
       const headerAction = state.sessions.length ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
-      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Notes stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution is the first available tool. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>';
+      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Notes and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution and evidence capture are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
@@ -310,7 +321,7 @@ export function dashboardHtml(): string {
         const error = document.getElementById("start-error");
         if (selectedTool !== "fake-institution") {
           error.hidden = false;
-          error.textContent = "Choose Fake institution to start this session.";
+          error.textContent = "Choose Fake institution to start this session. Evidence capture is added in the workspace after the session exists.";
           return;
         }
         const result = await api("/api/sessions", { method: "POST", body: JSON.stringify({ institutionId: selected }) });
@@ -339,6 +350,8 @@ export function dashboardHtml(): string {
       state.notes = result.data.notes || [];
       state.timeline = result.data.timeline || [];
       state.attachedTools = result.data.tools || [];
+      state.evidence = result.data.evidence || [];
+      state.portalEvents = result.data.portalEvents || [];
       state.unlockUrl = unlockUrl || "";
       state.confirmRevoke = false;
       renderSession();
@@ -357,7 +370,77 @@ export function dashboardHtml(): string {
         return '<li><span class="muted">' + escapeHtml(formatWhen(event.createdAt)) + '</span><span>' + escapeHtml(event.summary) + '</span></li>';
       }).join("");
       const empty = '<p class="muted">No timeline events yet.</p>';
-      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
+      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, evidence added, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
+    }
+
+    function formatBytes(value) {
+      const size = Number(value) || 0;
+      if (size < 1024) return size + " B";
+      if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " KB";
+      return (size / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    function uploads() {
+      return state.evidence.filter(function (item) { return item.kind === "upload"; });
+    }
+
+    function evidenceBlock() {
+      const rows = uploads().map(function (item) {
+        return '<tr><td class="file">' + escapeHtml(item.filename) + '<div class="muted">' + escapeHtml(item.summary) + '<span class="file-when"> · ' + escapeHtml(formatWhen(item.createdAt)) + '</span></div></td><td class="nowrap col-type">' + escapeHtml(item.contentType) + '</td><td class="num nowrap col-size">' + escapeHtml(formatBytes(item.byteSize)) + '</td><td class="num nowrap col-added">' + escapeHtml(formatWhen(item.createdAt)) + '</td><td class="nowrap"><a class="btn btn-quiet" href="/api/sessions/' + escapeHtml(state.current.sessionId) + '/evidence/' + escapeHtml(item.evidenceId) + '">Download</a></td></tr>';
+      }).join("");
+      const empty = '<p>No uploaded evidence yet.</p><p class="muted">Add a screenshot, exported chat log, or PDF from the bait machine. Files stay private to your account.</p>';
+      const closedHint = state.current && state.current.status !== "active" ? '<p class="muted">This session is closed. You can still upload evidence for closeout.</p>' : "";
+      return '<section class="card"><h2>Evidence</h2><p class="muted">Uploads stay on this session. Downloads need your dashboard sign-in. There is no public evidence link.</p>' + closedHint + (uploads().length ? '<div class="table-wrap"><table class="evidence-table"><thead><tr><th class="file">File</th><th class="nowrap col-type">Type</th><th class="num nowrap col-size">Size</th><th class="num nowrap col-added">Added</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '<form id="evidence-form"><label><span>Evidence file</span><input id="evidence-file" name="file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.log,.csv,.json,image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/csv,application/json" required><small class="hint">PNG, JPEG, WebP, GIF, PDF, text, CSV, or JSON. 8 MB maximum.</small></label><p class="error" id="evidence-error" hidden></p><p class="ok" id="evidence-ok" hidden></p><button class="btn btn-secondary" type="submit">Upload evidence</button></form></section>';
+    }
+
+    function portalEventsBlock() {
+      const rows = state.portalEvents.map(function (event) {
+        return '<tr><td>' + escapeHtml(event.summary) + '<div class="muted">' + escapeHtml(event.path) + '<span class="file-when"> · ' + escapeHtml(formatWhen(event.createdAt)) + '</span></div></td><td class="nowrap col-type">' + escapeHtml(event.kind.replaceAll("_", " ")) + '</td><td class="num nowrap col-added">' + escapeHtml(formatWhen(event.createdAt)) + '</td></tr>';
+      }).join("");
+      const empty = '<p>No portal events yet.</p><p class="muted">Unlock, login, page views, and failed transfers appear here after the bait portal is used.</p>';
+      return '<section class="card"><h2>Portal event log</h2><p class="muted">This log is captured automatically from the token-gated portal on this session.</p>' + (state.portalEvents.length ? '<div class="table-wrap"><table class="evidence-table"><thead><tr><th>Event</th><th class="nowrap col-type">Kind</th><th class="num nowrap col-added">When</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section>';
+    }
+
+    function exportBlock() {
+      return '<section class="card"><h2>Session export</h2><p class="muted">Download notes, the timeline, and evidence metadata for this session. File bytes stay behind the dashboard cookie.</p><a class="btn btn-secondary" href="/api/sessions/' + escapeHtml(state.current.sessionId) + '/export">Export session</a></section>';
+    }
+
+    function bindEvidence() {
+      const form = document.getElementById("evidence-form");
+      if (!form) return;
+      form.onsubmit = async function (event) {
+        event.preventDefault();
+        const input = document.getElementById("evidence-file");
+        const error = document.getElementById("evidence-error");
+        const ok = document.getElementById("evidence-ok");
+        const file = input && input.files && input.files[0];
+        if (!file) {
+          error.hidden = false;
+          ok.hidden = true;
+          error.textContent = "Choose a screenshot, chat log, or PDF before uploading.";
+          return;
+        }
+        const body = new FormData();
+        body.append("file", file);
+        const response = await fetch("/api/sessions/" + state.current.sessionId + "/evidence", {
+          method: "POST",
+          credentials: "same-origin",
+          body: body
+        });
+        const data = await response.json().catch(function () { return {}; });
+        if (!response.ok) {
+          error.hidden = false;
+          ok.hidden = true;
+          error.textContent = data.error || "Could not upload that file.";
+          return;
+        }
+        await openSession(state.current.sessionId, state.unlockUrl);
+        const saved = document.getElementById("evidence-ok");
+        if (saved) {
+          saved.hidden = false;
+          saved.textContent = "Evidence uploaded. It is listed only for your account.";
+        }
+      };
     }
 
     function toolsBlock() {
@@ -400,9 +483,10 @@ export function dashboardHtml(): string {
       const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname.endsWith(".workers.dev");
       const helper = function (os) { return "/helpers/hosts?os=" + os + (local ? "&local=1" : ""); };
       if (!ledger) {
-        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Notes and the timeline stay on this workspace.</p></section>' + toolsBlock() + notesBlock(true) + timelineBlock() + '</div>';
+        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Notes, the timeline, and evidence stay on this workspace.</p></section>' + toolsBlock() + notesBlock(true) + evidenceBlock() + portalEventsBlock() + exportBlock() + timelineBlock() + '</div>';
         document.getElementById("back").onclick = loadHome;
         bindNotes();
+        bindEvidence();
         return;
       }
       const accounts = ledger.accounts.map(function (account, index) {
@@ -420,10 +504,14 @@ export function dashboardHtml(): string {
         (state.unlockUrl ? '<section class="card"><h2>Unlock link</h2><p>Open this once on the machine that has the hosts file. The link works a single time.</p><p class="unlock-url"><a href="' + escapeHtml(state.unlockUrl) + '">' + escapeHtml(state.unlockUrl) + '</a></p><div class="row"><button class="btn btn-secondary" id="copy-unlock" type="button">Copy unlock link</button></div><p class="muted">Portal member number: ' + escapeHtml(ledger.member.memberNumber) + '. Any password is accepted after unlock.</p></section>' : '<section class="card"><h2>Unlock link</h2><p class="muted">The original unlock link is shown only when the session is created or reminted.</p><button class="btn btn-secondary" id="remint" type="button">Issue a new unlock link</button></section>') +
         '<section class="card"><h2>Hosts file</h2><p>Map the Hearthwell hostnames on the bait machine only. Download the helper for that computer, then run it.</p><div class="row"><a class="btn btn-secondary" href="' + helper("windows") + '">Download Windows helper</a><a class="btn btn-secondary" href="' + helper("macos") + '">Download macOS helper</a><a class="btn btn-secondary" href="' + helper("linux") + '">Download Linux helper</a></div><p class="muted" style="margin-top:16px">Windows: run the PowerShell file as Administrator. macOS and Linux: run <code>sudo bash backfire-hosts.sh</code>.</p></section>' +
         notesBlock(false) +
+        evidenceBlock() +
+        portalEventsBlock() +
+        exportBlock() +
         timelineBlock() +
         '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the Hearthwell portal after unlock.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
       document.getElementById("back").onclick = loadHome;
       bindNotes();
+      bindEvidence();
       const copyUnlock = document.getElementById("copy-unlock");
       if (copyUnlock) copyUnlock.onclick = async function () {
         try {

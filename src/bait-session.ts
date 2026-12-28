@@ -4,9 +4,13 @@ import { FAKE_INSTITUTION_TOOL_ID } from "./tools";
 import type {
   BaitLedger,
   BaitSessionMeta,
+  EvidenceItem,
+  EvidenceKind,
   LedgerAccount,
   LedgerMember,
   LedgerTransaction,
+  PortalEvent,
+  PortalEventKind,
   SeedLedger,
   SessionNote,
   SessionStatus,
@@ -69,6 +73,27 @@ type ToolRow = {
   status: SessionToolStatus;
   config_json: string;
 };
+
+type EvidenceRow = {
+  evidence_id: string;
+  kind: EvidenceKind;
+  r2_key: string;
+  created_at: number;
+  content_type: string;
+  byte_size: number;
+  filename: string;
+  summary: string;
+};
+
+type PortalEventRow = {
+  event_id: string;
+  created_at: number;
+  kind: PortalEventKind;
+  path: string;
+  summary: string;
+};
+
+export type StoredEvidence = EvidenceItem & { r2Key: string };
 
 function mapMeta(row: MetaRow): BaitSessionMeta {
   const expired = row.status === "active" && row.expires_at <= Date.now();
@@ -138,6 +163,23 @@ export class BaitSession extends DurableObject<Env> {
           kind TEXT NOT NULL,
           status TEXT NOT NULL,
           config_json TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS evidence_index (
+          evidence_id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL,
+          r2_key TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          content_type TEXT NOT NULL,
+          byte_size INTEGER NOT NULL,
+          filename TEXT NOT NULL,
+          summary TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS portal_events (
+          event_id TEXT PRIMARY KEY,
+          created_at INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          path TEXT NOT NULL,
+          summary TEXT NOT NULL
         );
       `);
     });
@@ -528,6 +570,129 @@ export class BaitSession extends DurableObject<Env> {
         status: row.status,
         config: this.parseToolConfig(row.config_json),
       }));
+  }
+
+  private mapEvidence(row: EvidenceRow): StoredEvidence {
+    return {
+      evidenceId: row.evidence_id,
+      kind: row.kind,
+      r2Key: row.r2_key,
+      createdAt: row.created_at,
+      contentType: row.content_type,
+      byteSize: row.byte_size,
+      filename: row.filename,
+      summary: row.summary,
+    };
+  }
+
+  async listEvidence(): Promise<StoredEvidence[]> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return [];
+    }
+    return this.ctx.storage.sql
+      .exec<EvidenceRow>(
+        `SELECT evidence_id, kind, r2_key, created_at, content_type, byte_size, filename, summary
+         FROM evidence_index ORDER BY created_at DESC, evidence_id DESC`,
+      )
+      .toArray()
+      .map((row) => this.mapEvidence(row));
+  }
+
+  async getEvidence(evidenceId: string): Promise<StoredEvidence | null> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return null;
+    }
+    const row = this.ctx.storage.sql
+      .exec<EvidenceRow>(
+        `SELECT evidence_id, kind, r2_key, created_at, content_type, byte_size, filename, summary
+         FROM evidence_index WHERE evidence_id = ?`,
+        evidenceId,
+      )
+      .toArray()[0];
+    return row ? this.mapEvidence(row) : null;
+  }
+
+  async addEvidence(input: {
+    evidenceId: string;
+    kind: EvidenceKind;
+    r2Key: string;
+    createdAt: number;
+    contentType: string;
+    byteSize: number;
+    filename: string;
+    summary: string;
+    timelineSummary?: string;
+  }): Promise<StoredEvidence | null> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return null;
+    }
+    this.ctx.storage.sql.exec(
+      `INSERT INTO evidence_index (
+         evidence_id, kind, r2_key, created_at, content_type, byte_size, filename, summary
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      input.evidenceId,
+      input.kind,
+      input.r2Key,
+      input.createdAt,
+      input.contentType,
+      input.byteSize,
+      input.filename,
+      input.summary,
+    );
+    if (input.timelineSummary) {
+      this.appendTimeline("evidence_added", input.timelineSummary, input.createdAt);
+    }
+    return this.getEvidence(input.evidenceId);
+  }
+
+  async listPortalEvents(): Promise<PortalEvent[]> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return [];
+    }
+    return this.ctx.storage.sql
+      .exec<PortalEventRow>(
+        "SELECT event_id, created_at, kind, path, summary FROM portal_events ORDER BY created_at ASC, event_id ASC",
+      )
+      .toArray()
+      .map((row) => ({
+        eventId: row.event_id,
+        createdAt: row.created_at,
+        kind: row.kind,
+        path: row.path,
+        summary: row.summary,
+      }));
+  }
+
+  async recordPortalEvent(input: {
+    eventId: string;
+    createdAt: number;
+    kind: PortalEventKind;
+    path: string;
+    summary: string;
+  }): Promise<PortalEvent | null> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return null;
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT INTO portal_events (event_id, created_at, kind, path, summary) VALUES (?, ?, ?, ?, ?)",
+      input.eventId,
+      input.createdAt,
+      input.kind,
+      input.path,
+      input.summary,
+    );
+    return {
+      eventId: input.eventId,
+      createdAt: input.createdAt,
+      kind: input.kind,
+      path: input.path,
+      summary: input.summary,
+    };
   }
 
   async recordFailedTransfer(accountId: string, description: string): Promise<BaitLedger | null> {

@@ -3,6 +3,7 @@ import { portalUnlockUrl } from "./html";
 import { json, jsonError, readJson, readString, SESSION_TTL_MS, sameOrigin } from "./http";
 import { getInstitution, HEARTHWELL, seedHearthwellLedger } from "./institutions";
 import { requireUser } from "./auth";
+import { listSessionEvidence } from "./evidence";
 import { BAIT_TOOL_CATALOG } from "./tools";
 import type {
   AppEnv,
@@ -280,10 +281,11 @@ export async function handleGetSession(
   const sessionDo = baitSession(env, sessionId);
   const ledger = owned.meta.status === "active" ? await sessionDo.getLedger() : null;
   const institution = getInstitution(owned.meta.institutionId);
-  const [notes, timeline, tools] = await Promise.all([
+  const [notes, timeline, tools, captured] = await Promise.all([
     sessionDo.listNotes(),
     sessionDo.listTimeline(),
     sessionDo.listTools(),
+    listSessionEvidence(env, sessionId),
   ]);
   return json({
     session: publicSession(owned.meta, {
@@ -294,6 +296,8 @@ export async function handleGetSession(
     notes,
     timeline,
     tools,
+    evidence: captured.evidence,
+    portalEvents: captured.portalEvents,
   });
 }
 

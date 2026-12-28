@@ -12,8 +12,8 @@ export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
   {
     id: "evidence",
     name: "Evidence capture",
-    summary: "Operator uploads and a portal event log. Not available in this console yet.",
-    availability: "unavailable",
+    summary: "Upload screenshots, chat logs, and PDFs. Portal unlock, login, page views, and failed transfers are logged automatically.",
+    availability: "available",
   },
   {
     id: "persona",

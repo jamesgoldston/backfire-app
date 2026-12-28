@@ -81,7 +81,36 @@ export type TimelineKind =
   | "unlock_used"
   | "portal_login"
   | "ledger_edit"
+  | "evidence_added"
   | "session_revoked";
+
+export type EvidenceKind = "upload" | "portal_event";
+
+export type PortalEventKind =
+  | "unlock"
+  | "login"
+  | "login_failed"
+  | "page_view"
+  | "transfer_failed"
+  | "logout";
+
+export type EvidenceItem = {
+  evidenceId: string;
+  kind: EvidenceKind;
+  createdAt: number;
+  contentType: string;
+  byteSize: number;
+  filename: string;
+  summary: string;
+};
+
+export type PortalEvent = {
+  eventId: string;
+  createdAt: number;
+  kind: PortalEventKind;
+  path: string;
+  summary: string;
+};
 
 export type SessionNote = {
   noteId: string;
@@ -119,4 +148,5 @@ export type SeedLedger = BaitLedger;
 export type AppEnv = Env & {
   ADMIN_BOOTSTRAP_EMAIL?: string;
   ADMIN_BOOTSTRAP_PASSWORD?: string;
+  ASSETS?: R2Bucket;
 };
