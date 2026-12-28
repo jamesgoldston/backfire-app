@@ -1,5 +1,6 @@
 import { hashToken, randomToken } from "./crypto";
 import { readPortalCookie, setPortalCookie } from "./cookies";
+import { recordPortalEvent } from "./evidence";
 import { htmlResponse, readForm } from "./html";
 import { requestHost } from "./hosts";
 import { blankNotFound, clientIp } from "./http";
@@ -68,6 +69,11 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
     if (!consumed) {
       return blankNotFound();
     }
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "unlock",
+      path: "/unlock",
+      summary: "Unlock link used",
+    });
     const portalToken = randomToken();
     await baitSession(env, mapped.record.sessionId).setPortalTokenHash(await hashToken(portalToken));
     await baitSession(env, mapped.record.sessionId).setPortalSignedIn(false);
@@ -112,25 +118,50 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
       return htmlResponse(portalLoginHtml("Enter the member number and password."), 400);
     }
     if (memberNumber !== ledger.member.memberNumber) {
+      await recordPortalEvent(env, mapped.record.sessionId, {
+        kind: "login_failed",
+        path: "/login",
+        summary: "Portal login failed",
+      });
       return htmlResponse(portalLoginHtml("That member number does not match this session."), 401);
     }
     await session.setPortalSignedIn(true);
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "login",
+      path: "/login",
+      summary: "Portal login",
+    });
     return redirect("/accounts");
   }
 
   if (url.pathname === "/logout" && request.method === "POST") {
     await session.setPortalSignedIn(false);
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "logout",
+      path: "/logout",
+      summary: "Portal logout",
+    });
     return redirect("/");
   }
 
   if (!signedIn) {
     if (url.pathname === "/" || url.pathname === "/login") {
+      await recordPortalEvent(env, mapped.record.sessionId, {
+        kind: "page_view",
+        path: url.pathname,
+        summary: "Viewed portal sign-in",
+      });
       return htmlResponse(portalLoginHtml());
     }
     return redirect("/");
   }
 
   if (url.pathname === "/" || url.pathname === "/accounts") {
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "page_view",
+      path: url.pathname,
+      summary: "Viewed accounts",
+    });
     return htmlResponse(portalAccountsHtml(ledger));
   }
 
@@ -141,10 +172,20 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
     if (!account) {
       return htmlResponse(portalMissingHtml(), 404);
     }
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "page_view",
+      path: url.pathname,
+      summary: `Viewed account ${account.nickname}`,
+    });
     return htmlResponse(portalAccountHtml(ledger, account));
   }
 
   if (url.pathname === "/transfer" && request.method === "GET") {
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "page_view",
+      path: "/transfer",
+      summary: "Viewed transfer screen",
+    });
     return htmlResponse(portalTransferHtml(ledger));
   }
 
@@ -154,6 +195,11 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
     const amount = (form.get("amount") ?? "").trim();
     const recipient = (form.get("recipient") ?? "").trim() || "outside recipient";
     await session.recordFailedTransfer(accountId, `Transfer to ${recipient} could not be completed`);
+    await recordPortalEvent(env, mapped.record.sessionId, {
+      kind: "transfer_failed",
+      path: "/transfer",
+      summary: `Failed transfer to ${recipient}`,
+    });
     return htmlResponse(
       portalTransferHtml(
         ledger,

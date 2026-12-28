@@ -137,6 +137,29 @@ export async function portalLogin(cookie: string, memberNumber: string): Promise
   });
 }
 
+export async function uploadEvidence(
+  cookie: string,
+  sessionId: string,
+  filename: string,
+  bytes: Uint8Array,
+  type: string,
+): Promise<Response> {
+  const form = new FormData();
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  form.set("file", new File([copy], filename, { type }));
+  const headers = new Headers({
+    cookie,
+    origin: DASHBOARD_ORIGIN,
+    "cf-connecting-ip": nextIp(),
+  });
+  return workerFetch(`${DASHBOARD_ORIGIN}/api/sessions/${sessionId}/evidence`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+}
+
 export async function expectBlank404(response: Response): Promise<void> {
   const body = await response.text();
   if (response.status !== 404) {

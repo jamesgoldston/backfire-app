@@ -55,6 +55,9 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Operator console");
     expect(html).toContain("Bait-tool catalog");
     expect(html).toContain("Fake institution");
+    expect(html).toContain("Evidence capture");
+    expect(html).toContain("Portal event log");
+    expect(html).toContain("Export session");
   });
 
   it("lists Fake institution as the first available bait tool", async () => {
@@ -69,7 +72,11 @@ describe("Operator console catalog and workspace", () => {
       name: "Fake institution",
       availability: "available",
     });
-    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(1);
+    expect(body.tools.find((tool) => tool.id === "evidence")).toMatchObject({
+      name: "Evidence capture",
+      availability: "available",
+    });
+    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(2);
   });
 
   it("rejects unauthenticated catalog, notes, and workspace reads", async () => {
