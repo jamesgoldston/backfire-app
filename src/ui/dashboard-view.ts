@@ -102,7 +102,9 @@ export function dashboardHtml(): string {
     .grow { flex: 1; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .field-short { max-width: 240px; }
-    .doc-table td.file, .doc-table th.file { min-width: 160px; }
+    .doc-table td.file, .doc-table th.file { min-width: 160px; overflow-wrap: anywhere; }
+    .doc-table td.action, .doc-table th.action { white-space: nowrap; }
+    .doc-table .file-mark { display: none; }
     a { color: var(--brand); }
     .unlock-url { word-break: break-all; }
     .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
@@ -122,6 +124,9 @@ export function dashboardHtml(): string {
       .field-short { max-width: none; }
       .evidence-table .col-type, .evidence-table .col-size, .evidence-table .col-added { display: none; }
       .evidence-table .file-when { display: inline; }
+      .doc-table td.file, .doc-table th.file { min-width: 0; }
+      .doc-table .col-mark { display: none; }
+      .doc-table .file-mark { display: inline; }
     }
   </style>
 </head>
@@ -564,15 +569,15 @@ export function dashboardHtml(): string {
       if (!editable) {
         return '<section class="card">' + intro + '<p><strong>' + escapeHtml(persona.displayName) + '</strong></p><p>' + escapeHtml(persona.address) + '</p><p>' + escapeHtml(persona.occupation) + ' · ' + escapeHtml(persona.phoneAlias) + '</p><p>Member ' + escapeHtml(persona.memberNumber) + '</p><p class="muted">This session is closed. The persona stays readable here.</p></section>';
       }
-      return '<section class="card">' + intro + '<form id="persona-form"><div class="grid-2"><label><span>Display name</span><input name="displayName" maxlength="80" value="' + escapeHtml(persona.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" maxlength="32" value="' + escapeHtml(persona.memberNumber) + '" required></label></div><div class="grid-2"><label><span>Occupation</span><input name="occupation" maxlength="80" value="' + escapeHtml(persona.occupation) + '" required></label><label class="field-short"><span>Phone alias</span><input name="phoneAlias" maxlength="32" value="' + escapeHtml(persona.phoneAlias) + '" required><small class="hint">Fictional number for this session, such as 555-0148.</small></label></div><label><span>Address</span><input name="address" maxlength="160" value="' + escapeHtml(persona.address) + '" required></label><p class="error" id="persona-error" hidden></p><p class="ok" id="persona-ok" hidden></p><button class="btn btn-secondary" type="submit">Save persona</button></form></section>';
+      return '<section class="card">' + intro + '<form id="persona-form" novalidate><div class="grid-2"><label><span>Display name</span><input name="displayName" maxlength="80" value="' + escapeHtml(persona.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" maxlength="32" value="' + escapeHtml(persona.memberNumber) + '" required></label></div><div class="grid-2"><label><span>Occupation</span><input name="occupation" maxlength="80" value="' + escapeHtml(persona.occupation) + '" required></label><label class="field-short"><span>Phone alias</span><input name="phoneAlias" maxlength="32" value="' + escapeHtml(persona.phoneAlias) + '" required><small class="hint">Fictional number for this session, such as 555-0148.</small></label></div><label><span>Address</span><input name="address" maxlength="160" value="' + escapeHtml(persona.address) + '" required></label><p class="error" id="persona-error" hidden></p><p class="ok" id="persona-ok" hidden></p><button class="btn btn-secondary" type="submit">Save persona</button></form></section>';
     }
 
     function documentsBlock() {
       const rows = state.documents.map(function (item) {
-        return '<tr><td class="file">' + escapeHtml(item.title) + '<div class="muted">' + escapeHtml(item.filename) + '</div></td><td><span class="chip chip-warn">Fictional</span></td><td class="nowrap"><a class="btn btn-quiet" href="/api/sessions/' + escapeHtml(state.current.sessionId) + '/documents/' + escapeHtml(item.kind) + '">Download PDF</a></td></tr>';
+        return '<tr><td class="file">' + escapeHtml(item.title) + '<div class="muted">' + escapeHtml(item.filename) + '<span class="file-mark"> · Fictional</span></div></td><td class="col-mark"><span class="chip chip-warn">Fictional</span></td><td class="action"><a class="btn btn-quiet" href="/api/sessions/' + escapeHtml(state.current.sessionId) + '/documents/' + escapeHtml(item.kind) + '">Download PDF</a></td></tr>';
       }).join("");
       const empty = '<p>No bait documents are listed for this session.</p><p class="muted">Reload the workspace to generate the welcome letter, statement, invoice, and shipping notice from the persona kit.</p>';
-      return '<section class="card"><h2>Bait documents</h2><p class="muted">Original fictional layouts for the bait machine. They stay inside this session. They are not valid identity documents, and they do not copy a real bank, agency, or employer.</p>' + (state.documents.length ? '<div class="table-wrap"><table class="doc-table"><thead><tr><th class="file">Document</th><th>Mark</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section>';
+      return '<section class="card"><h2>Bait documents</h2><p class="muted">Original fictional layouts for the bait machine. They stay inside this session. They are not valid identity documents, and they do not copy a real bank, agency, or employer.</p>' + (state.documents.length ? '<div class="table-wrap"><table class="doc-table"><thead><tr><th class="file">Document</th><th class="col-mark">Mark</th><th class="action"></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section>';
     }
 
     function bindPersona() {
