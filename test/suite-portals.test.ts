@@ -189,5 +189,14 @@ describe("Institution session isolation", () => {
     const cvHtml = await cvAccounts.text();
     expect(cvHtml).toContain("Jordan Hale");
     expect(cvHtml).not.toContain("Avery Chen");
+
+    const welcome = await workerFetch(
+      `${DASHBOARD_ORIGIN}/api/sessions/${coppervale.session.sessionId}/documents/welcome`,
+      { headers: { cookie: coppervale.user.cookie, "cf-connecting-ip": "203.0.113.91" } },
+    );
+    expect(welcome.status).toBe(200);
+    const pdf = new TextDecoder().decode(new Uint8Array(await welcome.arrayBuffer()));
+    expect(pdf).toContain("Coppervale Credit Union");
+    expect(pdf).not.toContain("Hearthwell Credit Union");
   });
 });

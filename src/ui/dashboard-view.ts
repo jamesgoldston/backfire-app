@@ -565,7 +565,7 @@ export function dashboardHtml(): string {
       if (!persona) {
         return '<section class="card"><h2>Persona kit</h2><p>No fictional persona is stored on this session.</p><p class="muted">Reload the workspace. If the persona still does not appear, start a new session.</p></section>';
       }
-      const intro = '<h2>Persona kit</h2><p class="muted">Fictional bait identity for this session. Display name and member number stay in sync with the Hearthwell ledger. This identity is not a real person.</p>';
+      const intro = '<h2>Persona kit</h2><p class="muted">Fictional bait identity for this session. Display name and member number stay in sync with the ' + escapeHtml(state.current && state.current.institutionName ? state.current.institutionName : "institution") + ' ledger. This identity is not a real person.</p>';
       if (!editable) {
         return '<section class="card">' + intro + '<p><strong>' + escapeHtml(persona.displayName) + '</strong></p><p>' + escapeHtml(persona.address) + '</p><p>' + escapeHtml(persona.occupation) + ' · ' + escapeHtml(persona.phoneAlias) + '</p><p>Member ' + escapeHtml(persona.memberNumber) + '</p><p class="muted">This session is closed. The persona stays readable here.</p></section>';
       }
@@ -614,7 +614,7 @@ export function dashboardHtml(): string {
         const saved = document.getElementById("persona-ok");
         if (saved) {
           saved.hidden = false;
-          saved.textContent = "Persona saved. The Hearthwell ledger now uses this name and member number.";
+          saved.textContent = "Persona saved. The session ledger now uses this name and member number.";
         }
       };
     }

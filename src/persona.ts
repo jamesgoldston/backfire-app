@@ -1,6 +1,7 @@
 import { requireUser } from "./auth";
 import { json, jsonError, readJson, sameOrigin } from "./http";
 import { buildBaitDocumentPdf, documentFilename } from "./documents";
+import { getInstitution, HEARTHWELL } from "./institutions";
 import type {
   AppEnv,
   BaitDocumentItem,
@@ -181,10 +182,11 @@ export async function handleDownloadDocument(
   if (!persona) {
     return jsonError("Persona not found", 404);
   }
+  const institution = getInstitution(owned.meta.institutionId) ?? HEARTHWELL;
   const pdf = buildBaitDocumentPdf(kind, {
     persona,
     ledger,
-    institutionName: "Hearthwell Credit Union",
+    institutionName: institution.name,
     sessionId: owned.meta.sessionId,
     generatedAt: Date.now(),
   });
