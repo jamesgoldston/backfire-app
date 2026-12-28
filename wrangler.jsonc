@@ -42,5 +42,23 @@
       "type": "durable-object",
       "storage": "sqlite"
     }
+  },
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "DIRECTORY",
+          "class_name": "Directory"
+        },
+        {
+          "name": "USER_ACCOUNT",
+          "class_name": "UserAccount"
+        },
+        {
+          "name": "BAIT_SESSION",
+          "class_name": "BaitSession"
+        }
+      ]
+    }
   }
 }
