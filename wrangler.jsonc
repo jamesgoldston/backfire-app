@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "backfire-app",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-27",
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DIRECTORY",
+        "class_name": "Directory"
+      },
+      {
+        "name": "USER_ACCOUNT",
+        "class_name": "UserAccount"
+      },
+      {
+        "name": "BAIT_SESSION",
+        "class_name": "BaitSession"
+      }
+    ]
+  },
+  "exports": {
+    "Directory": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "UserAccount": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    },
+    "BaitSession": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
+}
