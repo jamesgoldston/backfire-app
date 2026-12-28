@@ -1,15 +1,126 @@
-import { DurableObject } from "cloudflare:workers";
+import { adminViewHtml } from "./admin-view";
+import {
+  handleAdminGetUser,
+  handleAdminListUsers,
+  handleAdminSetUserStatus,
+} from "./admin";
+import { ensureBootstrapAdmin, handleLogin, handleLogout, handleMe, handleSignup } from "./auth";
+import { isDashboardHost, isPortalHost, requestHost } from "./hosts";
+import { blankNotFound, jsonError } from "./http";
+import { handlePortal } from "./portal";
+import {
+  handleCreateSession,
+  handleGetSession,
+  handleListSessions,
+  handleRevokeSession,
+} from "./sessions";
+import type { AppEnv } from "./types";
 
-export class Directory extends DurableObject<Env> {}
+export { Directory } from "./directory";
+export { UserAccount } from "./user-account";
+export { BaitSession } from "./bait-session";
 
-export class UserAccount extends DurableObject<Env> {}
+function matchAdminUserPath(pathname: string): { userId: string; action: string | null } | null {
+  const match = pathname.match(/^\/api\/admin\/users\/([^/]+)(?:\/(disable|enable))?$/);
+  if (!match) {
+    return null;
+  }
+  return { userId: decodeURIComponent(match[1] ?? ""), action: match[2] ?? null };
+}
 
-export class BaitSession extends DurableObject<Env> {}
+function matchSessionPath(pathname: string): { sessionId: string; action: string | null } | null {
+  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke))?$/);
+  if (!match) {
+    return null;
+  }
+  return { sessionId: decodeURIComponent(match[1] ?? ""), action: match[2] ?? null };
+}
+
+async function handleDashboard(request: Request, env: AppEnv): Promise<Response> {
+  await ensureBootstrapAdmin(env);
+  const url = new URL(request.url);
+  const { pathname } = url;
+
+  if (request.method === "GET" && pathname === "/favicon.ico") {
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  }
+
+  if (request.method === "GET" && pathname === "/") {
+    return new Response("Backfire dashboard API", {
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+
+  if (request.method === "GET" && pathname === "/admin") {
+    return new Response(adminViewHtml(), {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex",
+      },
+    });
+  }
+
+  if (request.method === "POST" && pathname === "/api/signup") {
+    return handleSignup(request, env);
+  }
+  if (request.method === "POST" && pathname === "/api/login") {
+    return handleLogin(request, env);
+  }
+  if (request.method === "POST" && pathname === "/api/logout") {
+    return handleLogout(request, env);
+  }
+  if (request.method === "GET" && pathname === "/api/me") {
+    return handleMe(request, env);
+  }
+  if (request.method === "POST" && pathname === "/api/sessions") {
+    return handleCreateSession(request, env);
+  }
+  if (request.method === "GET" && pathname === "/api/sessions") {
+    return handleListSessions(request, env);
+  }
+
+  const sessionPath = matchSessionPath(pathname);
+  if (sessionPath) {
+    if (request.method === "GET" && !sessionPath.action) {
+      return handleGetSession(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "POST" && sessionPath.action === "revoke") {
+      return handleRevokeSession(request, env, sessionPath.sessionId);
+    }
+  }
+
+  if (pathname === "/api/admin/users" && request.method === "GET") {
+    return handleAdminListUsers(request, env);
+  }
+  const adminUser = matchAdminUserPath(pathname);
+  if (adminUser) {
+    if (request.method === "GET" && !adminUser.action) {
+      return handleAdminGetUser(request, env, adminUser.userId);
+    }
+    if (request.method === "POST" && adminUser.action === "disable") {
+      return handleAdminSetUserStatus(request, env, adminUser.userId, "disabled");
+    }
+    if (request.method === "POST" && adminUser.action === "enable") {
+      return handleAdminSetUserStatus(request, env, adminUser.userId, "active");
+    }
+  }
+
+  if (pathname.startsWith("/api/")) {
+    return jsonError("Not found", 404);
+  }
+  return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+}
 
 export default {
-  async fetch(): Promise<Response> {
-    return new Response("Backfire Worker scaffold", {
-      headers: { "content-type": "text/plain; charset=utf-8" },
-    });
+  async fetch(request: Request, env: AppEnv): Promise<Response> {
+    const host = requestHost(request);
+    if (isPortalHost(host)) {
+      return handlePortal(request, env);
+    }
+    if (isDashboardHost(host)) {
+      return handleDashboard(request, env);
+    }
+    return blankNotFound();
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<AppEnv>;

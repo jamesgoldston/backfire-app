@@ -8,12 +8,39 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. Auth, the dashboard, and the first institution portal are later work. Phase 1 ships accounts, bait sessions, and the Hearthwell Credit Union template.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, and an admin role. The Hearthwell portal UI, dashboard pages, and the full test suite are later work.
 
 ## Surfaces
 
-- `backfire.app` and `www.backfire.app`: marketing site, signup, and dashboard
+- `backfire.app` and `www.backfire.app`: marketing site, signup, dashboard, and admin
 - Institution domains such as `hearthwellcu.com` and `online.hearthwellcu.com`: token-gated portal, after those zones are added to the Cloudflare account that already holds `backfire.app`
+
+## Auth and sessions
+
+- Signup, login, and logout use email and password. Passwords are hashed with PBKDF2-SHA-256 in the Worker.
+- Successful login sets an HttpOnly session cookie. On `backfire.app` the cookie is scoped to that domain.
+- Dashboard APIs require that cookie and only touch the signed-in user's bait sessions.
+- `POST /api/sessions` creates a Hearthwell Credit Union session, seeds a fictional member ledger, mints hashed portal and unlock tokens, and registers institution hostnames in the Directory Durable Object.
+- Bait sessions expire after 12 hours by default and can be revoked.
+- Login and unlock endpoints are rate-limited.
+
+## First admin
+
+No admin password lives in this repository. Bootstrap uses Worker secrets:
+
+- `ADMIN_BOOTSTRAP_EMAIL`
+- `ADMIN_BOOTSTRAP_PASSWORD`
+
+Set both on the deployed Worker before the first admin exists:
+
+```bash
+npx wrangler secret put ADMIN_BOOTSTRAP_EMAIL
+npx wrangler secret put ADMIN_BOOTSTRAP_PASSWORD
+```
+
+For local development, put the same names in `.dev.vars` (gitignored). After the secrets are present, the next request to the dashboard host creates the first admin if none exists. If that email already belongs to a user, that account is promoted to admin and keeps its current password. Once any admin exists, the bootstrap secrets are ignored.
+
+Sign in at `/admin` or with `POST /api/login`. Admins can list users, inspect each user's bait sessions, and disable or re-enable accounts. Regular users receive 403 from admin APIs.
 
 ## Safety
 
