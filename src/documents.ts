@@ -120,7 +120,7 @@ function footer(page: PdfCanvas, sessionId: string, generatedAt: number): void {
   page.line(LEFT, 48, RIGHT, 48);
   page.fill(0.35, 0.33, 0.31);
   page.text(
-    `Backfire session ${sessionId.slice(0, 8)}  ·  ${formatDate(generatedAt)}  ·  Original fictional layout`,
+    `Backfire session ${sessionId.slice(0, 8)}  |  ${formatDate(generatedAt)}  |  Original fictional layout`,
     LEFT,
     32,
     9,
@@ -133,7 +133,7 @@ function identityBlock(page: PdfCanvas, persona: SessionPersona): void {
   page.paragraph(persona.displayName, 16, true, 48);
   page.fill(0.28, 0.3, 0.29);
   page.paragraph(persona.address, 11, false, 72);
-  page.paragraph(`${persona.occupation}  ·  ${persona.phoneAlias}`, 11, false, 72);
+  page.paragraph(`${persona.occupation}  |  ${persona.phoneAlias}`, 11, false, 72);
   page.paragraph(`Member ${persona.memberNumber}`, 11, true, 48);
   page.gap(8);
 }
@@ -189,7 +189,7 @@ function statementPdf(source: DocumentSource): PdfCanvas {
     page.text(formatUsd(account.balanceCents), 430, page.y, 11, true);
     page.y -= 16;
     page.fill(0.35, 0.33, 0.31);
-    page.text(`${account.kind}  ·  ${account.accountId}`, LEFT, page.y, 10, false);
+    page.text(`${account.kind}  |  ${account.accountId}`, LEFT, page.y, 10, false);
     page.y -= 18;
   }
   page.gap(6);
@@ -224,7 +224,7 @@ function invoicePdf(source: DocumentSource): PdfCanvas {
   footer(page, source.sessionId, source.generatedAt);
   page.fill(0.14, 0.16, 0.15);
   page.paragraph("Invoice", 20, true, 40);
-  page.paragraph("Millhaven Hardware Co.  ·  fictional merchant", 11, false, 56);
+  page.paragraph("Millhaven Hardware Co.  |  fictional merchant", 11, false, 56);
   page.gap(6);
   page.paragraph("Bill to", 11, true, 20);
   identityBlock(page, source.persona);
@@ -234,7 +234,7 @@ function invoicePdf(source: DocumentSource): PdfCanvas {
   const rows = [
     { item: "Porch lantern", amount: "$24.00" },
     { item: "Garden twine", amount: "$6.50" },
-    { item: "Delivery to Willow Court", amount: "$8.00" },
+    { item: "Local delivery", amount: "$8.00" },
   ];
   page.fill(0.14, 0.16, 0.15);
   page.text("Item", LEFT, page.y, 11, true);
@@ -270,7 +270,7 @@ function shippingPdf(source: DocumentSource): PdfCanvas {
   footer(page, source.sessionId, source.generatedAt);
   page.fill(0.14, 0.16, 0.15);
   page.paragraph("Shipping notice", 20, true, 40);
-  page.paragraph("Millhaven Parcel Desk  ·  fictional courier", 11, false, 56);
+  page.paragraph("Millhaven Parcel Desk  |  fictional courier", 11, false, 56);
   page.gap(6);
   page.paragraph("Ship to", 11, true, 20);
   identityBlock(page, source.persona);
@@ -279,7 +279,7 @@ function shippingPdf(source: DocumentSource): PdfCanvas {
   page.paragraph(`Notice date ${formatDate(source.generatedAt)}`, 11, false, 40);
   page.gap(8);
   page.paragraph("Parcel", 13, true, 20);
-  page.paragraph("1 carton  ·  porch lantern and garden twine", 11, false, 56);
+  page.paragraph("1 carton  |  porch lantern and garden twine", 11, false, 56);
   page.paragraph("Status: held at the Millhaven desk for pickup", 11, false, 56);
   page.gap(8);
   page.paragraph(

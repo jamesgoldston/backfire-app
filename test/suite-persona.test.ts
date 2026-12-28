@@ -173,6 +173,7 @@ describe("Persona kits and fictional bait documents", () => {
       expect(text).toContain("Not a valid identity document");
       expect(text).toContain("Jordan Hale");
       expect(text).toContain("HW-22019");
+      expect(text).not.toContain("?");
       expect(text).not.toMatch(/Chase|Wells Fargo|Bank of America|Social Security|Internal Revenue/i);
     }
   });
