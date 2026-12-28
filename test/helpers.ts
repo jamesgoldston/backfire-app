@@ -1,8 +1,9 @@
 import { exports } from "cloudflare:workers";
 
 export const DASHBOARD_ORIGIN = "https://backfire.app";
-export const PORTAL_ORIGIN = "https://online.hearthwellcu.com";
+export const PORTAL_ORIGIN = "https://hearthwellcu.com";
 export const PORTAL_APEX_ORIGIN = "https://hearthwellcu.com";
+export const PORTAL_WWW_ORIGIN = "https://www.hearthwellcu.com";
 export const COPPERVALE_ORIGIN = "https://coppervalecu.com";
 export const WISPWELL_ORIGIN = "https://wispwellbank.com";
 export const HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwellcu.com";

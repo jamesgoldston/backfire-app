@@ -295,6 +295,7 @@ export async function handleGetSession(
   return json({
     session: publicSession(owned.meta, {
       institutionName: institution?.name ?? owned.meta.institutionId,
+      hostname: institution?.primaryHostname ?? owned.meta.hostname,
       hostnames: institution?.hostnames ?? [owned.meta.hostname],
       mailHostname: institution?.mailHostname ?? "",
       helpHostname: institution?.helpHostname ?? "",
@@ -401,7 +402,11 @@ export async function handleRemintUnlock(
   }
   return json(
     publicSession(meta, {
-      unlockUrl: portalUnlockUrl(request, owned.meta.hostname, unlockToken),
+      unlockUrl: portalUnlockUrl(
+        request,
+        getInstitution(owned.meta.institutionId)?.primaryHostname ?? owned.meta.hostname,
+        unlockToken,
+      ),
       unlockToken,
     }),
   );

@@ -14,11 +14,11 @@ The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are i
 
 - `backfire.app` and `www.backfire.app`: marketing site, signup, and operator console. Never serves bait-site HTML.
 - Institution domains: token-gated portals and bait sites, after those zones are added to the Cloudflare account that already holds `backfire.app`
-  - Hearthwell Credit Union: `hearthwellcu.com`, `online.hearthwellcu.com`, `mail.hearthwellcu.com`, `help.hearthwellcu.com`
+  - Hearthwell Credit Union: `hearthwellcu.com`, `www.hearthwellcu.com`, `mail.hearthwellcu.com`, `help.hearthwellcu.com`
   - Coppervale Credit Union: `coppervalecu.com`, `www.coppervalecu.com`, `mail.coppervalecu.com`, `help.coppervalecu.com`
   - Wispwell Bank: `wispwellbank.com`, `www.wispwellbank.com`, `mail.wispwellbank.com`, `help.wispwellbank.com`
 
-Hearthwell keeps the existing `online.hearthwellcu.com` login host. Coppervale and Wispwell are not locked to an `online.` login subdomain. Their portal currently answers on the apex and `www` names until the hostname choice is confirmed.
+Each institution advertises and unlocks on its apex domain. `www` is an alias for the same portal. `mail.` and `help.` are the inbox and support-desk bait sites.
 
 ## Domains still needed
 

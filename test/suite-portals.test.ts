@@ -55,6 +55,11 @@ describe("Institution catalog", () => {
       "Coppervale Credit Union",
       "Wispwell Bank",
     ]);
+    expect(body.institutions.map((item) => item.hostname)).toEqual([
+      "hearthwellcu.com",
+      "coppervalecu.com",
+      "wispwellbank.com",
+    ]);
   });
 });
 

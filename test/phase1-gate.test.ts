@@ -3,6 +3,7 @@ import {
   DASHBOARD_ORIGIN,
   PORTAL_APEX_ORIGIN,
   PORTAL_ORIGIN,
+  PORTAL_WWW_ORIGIN,
   createSession,
   expectBlank404,
   jsonRequest,
@@ -42,6 +43,8 @@ describe("Phase 1 portal gate", () => {
     await expectBlank404(await portalGet("/"));
     await expectBlank404(await portalGet("/accounts"));
     await expectBlank404(await portalGet("/", undefined, PORTAL_APEX_ORIGIN));
+    await expectBlank404(await portalGet("/", undefined, PORTAL_WWW_ORIGIN));
+    await expectBlank404(await workerFetch("https://online.hearthwellcu.com/"));
   });
 
   it("returns a blank 404 for a wrong unlock or portal token", async () => {
@@ -62,6 +65,8 @@ describe("Phase 1 portal gate", () => {
 
   it("shows Hearthwell after a valid unlock token", async () => {
     const { session } = await startOwnedSession("valid-token@example.com");
+    expect(session.unlockUrl).toContain("https://hearthwellcu.com/unlock");
+    expect(session.unlockUrl).not.toContain("online.hearthwellcu.com");
     const portalCookie = await unlockPortal(session.unlockToken);
 
     const loginPage = await portalGet("/", portalCookie);
@@ -80,6 +85,10 @@ describe("Phase 1 portal gate", () => {
     expect(accountsHtml).toContain("Hearthwell Credit Union");
     expect(accountsHtml).toContain("Avery Chen");
     expect(accountsHtml).toContain("Everyday Checking");
+
+    const wwwLogin = await portalGet("/", portalCookie, PORTAL_WWW_ORIGIN);
+    expect(wwwLogin.status).toBe(200);
+    expect(await wwwLogin.text()).toContain("Hearthwell Credit Union");
   });
 });
 
