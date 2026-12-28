@@ -146,7 +146,5 @@ export type BaitToolCatalogItem = {
 export type SeedLedger = BaitLedger;
 
 export type AppEnv = Env & {
-  ADMIN_BOOTSTRAP_EMAIL?: string;
-  ADMIN_BOOTSTRAP_PASSWORD?: string;
   ASSETS?: R2Bucket;
 };

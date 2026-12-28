@@ -8,11 +8,11 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, operator-owned evidence capture, hosts-file helpers, and a restyled admin view.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, operator-owned evidence capture, and hosts-file helpers. Admins manage member accounts from that same signed-in console.
 
 ## Surfaces
 
-- `backfire.app` and `www.backfire.app`: marketing site, signup, operator console, and admin
+- `backfire.app` and `www.backfire.app`: marketing site, signup, and operator console
 - Institution domains such as `hearthwellcu.com` and `online.hearthwellcu.com`: token-gated portal, after those zones are added to the Cloudflare account that already holds `backfire.app`
 
 ## Auth and sessions
@@ -36,23 +36,11 @@ The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are i
 - Signed-in users can download hosts-file helpers from `/helpers/hosts?os=windows|macos|linux`.
 - `npm test` runs the Phase 1 gate and isolation checks plus console workspace and evidence checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows Hearthwell, one session cannot read another session's ledger, notes, or evidence, evidence downloads require the dashboard cookie, and the dashboard is not served on the institution host.
 
-## First admin
+## Admin
 
-No admin password lives in this repository. Bootstrap uses Worker secrets:
+The admin account is `james@goldston.net`. When that user exists, the Worker promotes it to admin and keeps the account's current password. Signup with that email also creates the account as admin. Other accounts stay non-admin. There is no secret-based admin login and no separate `/admin` page.
 
-- `ADMIN_BOOTSTRAP_EMAIL`
-- `ADMIN_BOOTSTRAP_PASSWORD`
-
-Set both on the deployed Worker before the first admin exists:
-
-```bash
-npx wrangler secret put ADMIN_BOOTSTRAP_EMAIL
-npx wrangler secret put ADMIN_BOOTSTRAP_PASSWORD
-```
-
-For local development, put the same names in `.dev.vars` (gitignored). After the secrets are present, the next request to the dashboard host creates the first admin if none exists. If that email already belongs to a user, that account is promoted to admin and keeps its current password. Once any admin exists, the bootstrap secrets are ignored.
-
-Sign in at `/admin` or with `POST /api/login`. Admins can list users, inspect each user's bait sessions, and disable or re-enable accounts. Regular users receive 403 from admin APIs.
+Admins sign in on the operator console like every other user. The console then shows user management: list accounts, inspect bait-session metadata, and disable or re-enable accounts. An admin cannot disable their own account. Regular users do not see those tools, and admin APIs return 403.
 
 ## Safety
 

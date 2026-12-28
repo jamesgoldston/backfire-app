@@ -103,13 +103,6 @@ export class Directory extends DurableObject<Env> {
       .map(mapUser);
   }
 
-  async hasAdmin(): Promise<boolean> {
-    const row = this.ctx.storage.sql
-      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM users WHERE role = 'admin'")
-      .one();
-    return row.count > 0;
-  }
-
   async updateUser(
     userId: string,
     patch: { role?: UserRole; status?: UserStatus },
