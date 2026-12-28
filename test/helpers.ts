@@ -1,0 +1,157 @@
+import { exports } from "cloudflare:workers";
+
+export const DASHBOARD_ORIGIN = "https://backfire.app";
+export const PORTAL_ORIGIN = "https://online.hearthwellcu.com";
+export const PORTAL_APEX_ORIGIN = "https://hearthwellcu.com";
+export const TEST_PASSWORD = "password-12";
+
+let ipCounter = 1;
+
+export function nextIp(): string {
+  ipCounter += 1;
+  return `203.0.113.${ipCounter}`;
+}
+
+export function cookieValue(response: Response, name: string): string | null {
+  const headers =
+    typeof response.headers.getSetCookie === "function"
+      ? response.headers.getSetCookie()
+      : [response.headers.get("set-cookie") ?? ""];
+  for (const header of headers) {
+    const match = header.match(new RegExp(`(?:^|,\\s*)${name}=([^;]+)`));
+    if (match?.[1]) {
+      return decodeURIComponent(match[1]);
+    }
+  }
+  return null;
+}
+
+export async function workerFetch(url: string, init?: RequestInit): Promise<Response> {
+  return exports.default.fetch(url, init);
+}
+
+export async function jsonRequest(
+  url: string,
+  options: {
+    method?: string;
+    cookie?: string;
+    body?: unknown;
+    ip?: string;
+  } = {},
+): Promise<Response> {
+  const headers = new Headers({
+    "content-type": "application/json",
+    "cf-connecting-ip": options.ip ?? nextIp(),
+  });
+  if (options.cookie) {
+    headers.set("cookie", options.cookie);
+  }
+  return workerFetch(url, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+}
+
+export async function signup(email: string, ip = nextIp()): Promise<{ cookie: string; userId: string }> {
+  const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/signup`, {
+    method: "POST",
+    ip,
+    body: { email, password: TEST_PASSWORD },
+  });
+  if (response.status !== 200) {
+    throw new Error(`signup failed: ${response.status} ${await response.text()}`);
+  }
+  const data = (await response.json()) as { user: { userId: string } };
+  const token = cookieValue(response, "bf_session");
+  if (!token) {
+    throw new Error("signup did not set a dashboard cookie");
+  }
+  return { cookie: `bf_session=${token}`, userId: data.user.userId };
+}
+
+export async function createSession(cookie: string): Promise<{
+  sessionId: string;
+  unlockToken: string;
+  unlockUrl: string;
+}> {
+  const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions`, {
+    method: "POST",
+    cookie,
+    body: { institutionId: "hearthwell" },
+  });
+  if (response.status !== 201) {
+    throw new Error(`create session failed: ${response.status} ${await response.text()}`);
+  }
+  return (await response.json()) as {
+    sessionId: string;
+    unlockToken: string;
+    unlockUrl: string;
+  };
+}
+
+export async function revokeSession(cookie: string, sessionId: string): Promise<void> {
+  const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${sessionId}/revoke`, {
+    method: "POST",
+    cookie,
+    body: {},
+  });
+  if (!response.ok) {
+    throw new Error(`revoke failed: ${response.status} ${await response.text()}`);
+  }
+}
+
+export async function unlockPortal(unlockToken: string, origin = PORTAL_ORIGIN): Promise<string> {
+  const response = await workerFetch(`${origin}/unlock?token=${encodeURIComponent(unlockToken)}`, {
+    redirect: "manual",
+    headers: { "cf-connecting-ip": nextIp() },
+  });
+  if (response.status !== 302) {
+    throw new Error(`unlock failed: ${response.status} ${await response.text()}`);
+  }
+  const token = cookieValue(response, "bf_portal");
+  if (!token) {
+    throw new Error("unlock did not set a portal cookie");
+  }
+  return `bf_portal=${token}`;
+}
+
+export async function portalGet(path: string, cookie?: string, origin = PORTAL_ORIGIN): Promise<Response> {
+  const headers = new Headers({ "cf-connecting-ip": nextIp() });
+  if (cookie) {
+    headers.set("cookie", cookie);
+  }
+  return workerFetch(`${origin}${path}`, { headers, redirect: "manual" });
+}
+
+export async function portalLogin(cookie: string, memberNumber: string): Promise<Response> {
+  return workerFetch(`${PORTAL_ORIGIN}/login`, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      cookie,
+      "content-type": "application/x-www-form-urlencoded",
+      "cf-connecting-ip": nextIp(),
+    },
+    body: new URLSearchParams({ memberNumber, password: "bait-password" }).toString(),
+  });
+}
+
+export async function expectBlank404(response: Response): Promise<void> {
+  const body = await response.text();
+  if (response.status !== 404) {
+    throw new Error(`expected 404, got ${response.status}: ${body}`);
+  }
+  if (body !== "") {
+    throw new Error(`expected empty 404 body, got: ${body}`);
+  }
+  if (response.headers.get("cache-control") !== "no-store") {
+    throw new Error("expected Cache-Control: no-store");
+  }
+  if (response.headers.get("x-robots-tag") !== "noindex") {
+    throw new Error("expected X-Robots-Tag: noindex");
+  }
+  if (/hearthwell|backfire|sign in/i.test(body)) {
+    throw new Error("blank 404 leaked institution or dashboard branding");
+  }
+}
