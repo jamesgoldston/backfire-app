@@ -74,6 +74,9 @@ export class UserAccount extends DurableObject<Env> {
           token_hash TEXT PRIMARY KEY,
           expires_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS usage (
+          storage_bytes INTEGER NOT NULL
+        );
       `);
     });
   }
@@ -156,6 +159,25 @@ export class UserAccount extends DurableObject<Env> {
 
   async revokeAuthSession(tokenHash: string): Promise<void> {
     this.ctx.storage.sql.exec("DELETE FROM auth_sessions WHERE token_hash = ?", tokenHash);
+  }
+
+  async getStorageBytes(): Promise<number> {
+    const row = this.ctx.storage.sql
+      .exec<{ storage_bytes: number }>("SELECT storage_bytes FROM usage LIMIT 1")
+      .toArray()[0];
+    return row?.storage_bytes ?? 0;
+  }
+
+  async addStorageBytes(byteSize: number): Promise<number> {
+    const next = Math.max(0, (await this.getStorageBytes()) + Math.max(0, byteSize));
+    this.ctx.storage.sql.exec("DELETE FROM usage");
+    this.ctx.storage.sql.exec("INSERT INTO usage (storage_bytes) VALUES (?)", next);
+    return next;
+  }
+
+  async countActiveSessions(): Promise<number> {
+    const sessions = await this.listSessions();
+    return sessions.filter((session) => session.status === "active").length;
   }
 
   async addSession(entry: SessionIndexEntry): Promise<void> {

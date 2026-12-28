@@ -63,6 +63,9 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Portal event log");
     expect(html).toContain("Export session");
     expect(html).toContain("User management");
+    expect(html).toContain("Invite codes");
+    expect(html).toContain("Audit log");
+    expect(html).toContain("Signup is invite-only");
   });
 
   it("lists Fake institution as the first available bait tool", async () => {

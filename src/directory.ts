@@ -1,5 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
-import type { DirectoryUser, HostnameRecord, UserRole, UserStatus } from "./types";
+import type {
+  AuditEvent,
+  DirectoryUser,
+  HostnameRecord,
+  InviteRecord,
+  InviteStatus,
+  UserRole,
+  UserStatus,
+} from "./types";
 
 type UserRow = {
   email: string;
@@ -22,6 +30,28 @@ type RateLimitRow = {
   count: number;
 };
 
+type InviteRow = {
+  invite_id: string;
+  code_hash: string;
+  code_prefix: string;
+  status: InviteStatus;
+  created_at: number;
+  created_by: string;
+  used_at: number | null;
+  used_by_email: string | null;
+  note: string;
+};
+
+type AuditRow = {
+  event_id: string;
+  created_at: number;
+  actor_user_id: string;
+  actor_email: string;
+  action: string;
+  target: string;
+  detail: string;
+};
+
 function mapUser(row: UserRow): DirectoryUser {
   return {
     email: row.email,
@@ -29,6 +59,31 @@ function mapUser(row: UserRow): DirectoryUser {
     role: row.role,
     status: row.status,
     createdAt: row.created_at,
+  };
+}
+
+function mapInvite(row: InviteRow): InviteRecord {
+  return {
+    inviteId: row.invite_id,
+    codePrefix: row.code_prefix,
+    status: row.status,
+    createdAt: row.created_at,
+    createdBy: row.created_by,
+    usedAt: row.used_at,
+    usedByEmail: row.used_by_email,
+    note: row.note,
+  };
+}
+
+function mapAudit(row: AuditRow): AuditEvent {
+  return {
+    eventId: row.event_id,
+    createdAt: row.created_at,
+    actorUserId: row.actor_user_id,
+    actorEmail: row.actor_email,
+    action: row.action,
+    target: row.target,
+    detail: row.detail,
   };
 }
 
@@ -54,6 +109,26 @@ export class Directory extends DurableObject<Env> {
           key TEXT PRIMARY KEY,
           window_start INTEGER NOT NULL,
           count INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS invites (
+          invite_id TEXT PRIMARY KEY,
+          code_hash TEXT NOT NULL UNIQUE,
+          code_prefix TEXT NOT NULL,
+          status TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          created_by TEXT NOT NULL,
+          used_at INTEGER,
+          used_by_email TEXT,
+          note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS audit_log (
+          event_id TEXT PRIMARY KEY,
+          created_at INTEGER NOT NULL,
+          actor_user_id TEXT NOT NULL,
+          actor_email TEXT NOT NULL,
+          action TEXT NOT NULL,
+          target TEXT NOT NULL,
+          detail TEXT NOT NULL
         );
       `);
     });
@@ -154,6 +229,115 @@ export class Directory extends DurableObject<Env> {
 
   async unregisterSessionHostnames(sessionId: string): Promise<void> {
     this.ctx.storage.sql.exec("DELETE FROM hostnames WHERE session_id = ?", sessionId);
+  }
+
+  async createInvite(input: {
+    inviteId: string;
+    codeHash: string;
+    codePrefix: string;
+    createdAt: number;
+    createdBy: string;
+    note: string;
+  }): Promise<InviteRecord> {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO invites (
+         invite_id, code_hash, code_prefix, status, created_at, created_by, used_at, used_by_email, note
+       ) VALUES (?, ?, ?, 'unused', ?, ?, NULL, NULL, ?)`,
+      input.inviteId,
+      input.codeHash,
+      input.codePrefix,
+      input.createdAt,
+      input.createdBy,
+      input.note,
+    );
+    return {
+      inviteId: input.inviteId,
+      codePrefix: input.codePrefix,
+      status: "unused",
+      createdAt: input.createdAt,
+      createdBy: input.createdBy,
+      usedAt: null,
+      usedByEmail: null,
+      note: input.note,
+    };
+  }
+
+  async listInvites(): Promise<InviteRecord[]> {
+    return this.ctx.storage.sql
+      .exec<InviteRow>(
+        `SELECT invite_id, code_hash, code_prefix, status, created_at, created_by, used_at, used_by_email, note
+         FROM invites ORDER BY created_at DESC`,
+      )
+      .toArray()
+      .map(mapInvite);
+  }
+
+  async consumeInvite(
+    codeHash: string,
+    email: string,
+  ): Promise<{ ok: true; inviteId: string } | { ok: false }> {
+    const row = this.ctx.storage.sql
+      .exec<InviteRow>(
+        `SELECT invite_id, code_hash, code_prefix, status, created_at, created_by, used_at, used_by_email, note
+         FROM invites WHERE code_hash = ?`,
+        codeHash,
+      )
+      .toArray()[0];
+    if (!row || row.status !== "unused") {
+      return { ok: false };
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE invites SET status = 'used', used_at = ?, used_by_email = ? WHERE invite_id = ? AND status = 'unused'",
+      Date.now(),
+      email,
+      row.invite_id,
+    );
+    return { ok: true, inviteId: row.invite_id };
+  }
+
+  async revokeInvite(inviteId: string): Promise<InviteRecord | null> {
+    const row = this.ctx.storage.sql
+      .exec<InviteRow>(
+        `SELECT invite_id, code_hash, code_prefix, status, created_at, created_by, used_at, used_by_email, note
+         FROM invites WHERE invite_id = ?`,
+        inviteId,
+      )
+      .toArray()[0];
+    if (!row) {
+      return null;
+    }
+    if (row.status !== "unused") {
+      return mapInvite(row);
+    }
+    this.ctx.storage.sql.exec("UPDATE invites SET status = 'revoked' WHERE invite_id = ?", inviteId);
+    return mapInvite({ ...row, status: "revoked" });
+  }
+
+  async appendAudit(event: AuditEvent): Promise<void> {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO audit_log (
+         event_id, created_at, actor_user_id, actor_email, action, target, detail
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      event.eventId,
+      event.createdAt,
+      event.actorUserId,
+      event.actorEmail,
+      event.action,
+      event.target,
+      event.detail,
+    );
+  }
+
+  async listAudit(limit = 50): Promise<AuditEvent[]> {
+    const capped = Math.max(1, Math.min(limit, 100));
+    return this.ctx.storage.sql
+      .exec<AuditRow>(
+        `SELECT event_id, created_at, actor_user_id, actor_email, action, target, detail
+         FROM audit_log ORDER BY created_at DESC LIMIT ?`,
+        capped,
+      )
+      .toArray()
+      .map(mapAudit);
   }
 
   async consumeRateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {

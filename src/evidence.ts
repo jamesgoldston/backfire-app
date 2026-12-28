@@ -1,4 +1,6 @@
 import { requireUser } from "./auth";
+import { MAX_STORAGE_BYTES_PER_USER } from "./caps";
+import { syncExpiredSession } from "./expiry";
 import { clientIp, json, jsonError, sameOrigin } from "./http";
 import type {
   AppEnv,
@@ -196,6 +198,7 @@ async function ownedSession(
   if (!meta || meta.userId !== userId) {
     return jsonError("Session not found", 404);
   }
+  await syncExpiredSession(env, meta);
   return { index, meta };
 }
 
@@ -219,6 +222,7 @@ export async function recordPortalEvent(
   if (!meta) {
     return;
   }
+  await syncExpiredSession(env, meta);
   const eventId = crypto.randomUUID();
   const createdAt = Date.now();
   const event = await baitSession(env, sessionId).recordPortalEvent({
@@ -264,6 +268,7 @@ export async function recordPortalEvent(
     filename: `${input.kind}-${eventId.slice(0, 8)}.json`,
     summary: input.summary,
   });
+  await userAccount(env, meta.userId).addStorageBytes(bytes.byteLength);
 }
 
 export async function handleUploadEvidence(
@@ -324,6 +329,13 @@ export async function handleUploadEvidence(
   if (file.size > EVIDENCE_MAX_BYTES) {
     return jsonError("Evidence files must be 8 MB or smaller.", 413);
   }
+  const usedBytes = await userAccount(env, authed.profile.userId).getStorageBytes();
+  if (usedBytes + file.size > MAX_STORAGE_BYTES_PER_USER) {
+    return jsonError(
+      "This account has reached its evidence storage cap. Export or stop uploading until space is free.",
+      413,
+    );
+  }
 
   const filename = safeFilename(file.name);
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -361,6 +373,7 @@ export async function handleUploadEvidence(
     await bucket.delete(r2Key);
     return jsonError("Could not save the evidence record.", 409);
   }
+  await userAccount(env, authed.profile.userId).addStorageBytes(bytes.byteLength);
   return json({ evidence: publicEvidence(stored) }, 201);
 }
 

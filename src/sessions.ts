@@ -8,7 +8,9 @@ import {
   seedInstitutionLedger,
 } from "./institutions";
 import { requireUser } from "./auth";
+import { MAX_ACTIVE_SESSIONS_PER_USER } from "./caps";
 import { listSessionEvidence } from "./evidence";
+import { syncExpiredSession } from "./expiry";
 import { loadSessionPersonaKit } from "./persona";
 import { BAIT_TOOL_CATALOG } from "./tools";
 import type {
@@ -149,6 +151,7 @@ async function ownedSession(
   if (index.status === "active" && meta.status !== "active") {
     await userAccount(env, userId).setSessionStatus(sessionId, meta.status);
   }
+  await syncExpiredSession(env, meta);
   return { index: { ...index, status: meta.status }, meta };
 }
 
@@ -168,12 +171,23 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     return jsonError("Unknown institution", 400);
   }
 
+  const activeSessions = await userAccount(env, authed.profile.userId).countActiveSessions();
+  if (activeSessions >= MAX_ACTIVE_SESSIONS_PER_USER) {
+    return jsonError(
+      `You already have ${MAX_ACTIVE_SESSIONS_PER_USER} active bait sessions. Revoke one before starting another.`,
+      409,
+    );
+  }
+
   for (const hostname of institution.hostnames) {
     const mapped = await directory(env).lookupHostname(hostname);
     if (!mapped) {
       continue;
     }
     const mappedMeta = await baitSession(env, mapped.sessionId).getMeta();
+    if (mappedMeta) {
+      await syncExpiredSession(env, mappedMeta);
+    }
     if (mappedMeta?.status === "active") {
       return jsonError(
         `${institution.name} is already in use by an active session. Open or revoke that session first.`,

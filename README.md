@@ -8,7 +8,7 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, original Hearthwell, Coppervale, and Wispwell portal UIs, token-gated member inbox and support-desk bait sites, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, operator-owned evidence capture, fictional persona kits, generated bait documents, and hosts-file helpers. Admins manage member accounts from that same signed-in console.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, original Hearthwell, Coppervale, and Wispwell portal UIs, token-gated member inbox and support-desk bait sites, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, operator-owned evidence capture, fictional persona kits, generated bait documents, and hosts-file helpers. Admins manage member accounts, invite codes, and the audit log from that same signed-in console. Signup is invite-only, and each account has active-session and evidence-storage caps.
 
 ## Surfaces
 
@@ -32,7 +32,7 @@ RDAP on 2026-12-27 returned unregistered for all three. Recheck at purchase time
 
 ## Auth and sessions
 
-- Signup, login, and logout use email and password. Passwords are hashed with PBKDF2-SHA-256 in the Worker.
+- Signup is invite-only. Member accounts need an unused invite code created by the admin. The designated admin email can still create that one account without a code. Login and logout use email and password. Passwords are hashed with PBKDF2-SHA-256 in the Worker.
 - Successful login sets an HttpOnly session cookie. On `backfire.app` the cookie is scoped to that domain.
 - Dashboard APIs require that cookie and only touch the signed-in user's bait sessions, notes, timeline, evidence, persona, and bait documents.
 - `GET /api/tools` returns the bait-tool catalog. Fake institution, bait sites, evidence capture, and persona kits are available.
@@ -49,16 +49,21 @@ RDAP on 2026-12-27 returned unregistered for all three. Recheck at purchase time
 - `POST /api/sessions/:id/unlock` issues a new one-time unlock link.
 - Unlock use, portal login, page views, failed transfers, evidence uploads, and session revoke append session records. Portal events are stored automatically.
 - Evidence files live in the `backfire-assets` R2 bucket. If that binding is missing, uploads and file downloads fail closed.
-- Bait sessions expire after 12 hours by default and can be revoked.
+- Bait sessions expire after 12 hours by default and can be revoked. Expiry alarms unregister institution hostnames so another session can use them.
+- Each account can keep 3 bait sessions active and store 64 MB of evidence.
 - Login and unlock endpoints are rate-limited.
 - Signed-in users can download hosts-file helpers from `/helpers/hosts?os=windows|macos|linux`. Pass `institution=hearthwell|coppervale|wispwell` to map one session's hostnames.
-- `npm test` runs the Phase 1 gate and isolation checks plus console, evidence, persona, admin-console, and extra-portal checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows the chosen institution, inbox, and help desk, one session cannot read another session's ledger, notes, evidence, persona, or bait documents, evidence and document downloads require the dashboard cookie, there is no separate `/admin` page, and `backfire.app` does not serve bait-site HTML.
+- `npm test` runs the Phase 1 gate and isolation checks plus console, evidence, persona, admin-console, extra-portal, and hardening checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows the chosen institution, inbox, and help desk, one session cannot read another session's ledger, notes, evidence, persona, or bait documents, evidence and document downloads require the dashboard cookie, signup without an invite is rejected, session and storage caps hold, expired sessions release hostnames, there is no separate `/admin` page, and `backfire.app` does not serve bait-site HTML.
 
 ## Admin
 
 The admin account is `james@goldston.net`. When that user exists, the Worker promotes it to admin and keeps the account's current password. Signup with that email also creates the account as admin. Other accounts stay non-admin. There is no secret-based admin login and no separate `/admin` page.
 
-Admins sign in on the operator console like every other user. The console then shows user management: list accounts, inspect bait-session metadata, and disable or re-enable accounts. An admin cannot disable their own account. Regular users do not see those tools, and admin APIs return 403.
+Admins sign in on the operator console like every other user. The console then shows user management, invite codes, and the audit log: list accounts, inspect bait-session metadata, disable or re-enable accounts, and create or revoke unused invite codes. Disable revokes that user's active bait sessions. An admin cannot disable their own account. Admin views do not include another tenant's notes, portal cookies, or evidence files. Regular users do not see those tools, and admin APIs return 403.
+
+## Production deploys
+
+Production deploys from `main`. There is no separate product environment. Cloudflare Workers Builds is connected to `jamesgoldston/backfire-app` and runs `npx wrangler deploy` on every push to `main`. Pull requests run GitHub Actions CI (`npm test` and `npm run typecheck`) and do not deploy production. After a merge to `main`, verify the console, invite-only signup, admin tools, and gated bait pages on production, including empty, error, and logged-out states.
 
 ## Safety
 
