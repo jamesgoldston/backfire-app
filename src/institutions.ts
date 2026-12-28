@@ -9,77 +9,94 @@ export type Institution = {
   kind: InstitutionKind;
   summary: string;
   hostnames: string[];
+  currentHostnames: string[];
+  futureHostnames: string[];
   portalHostnames: string[];
   mailHostname: string;
   helpHostname: string;
+  futureMailHostname: string;
+  futureHelpHostname: string;
   primaryHostname: string;
   cookieDomain: string;
+  futureCookieDomain: string;
   memberNoun: string;
   idLabel: string;
 };
 
-export const HEARTHWELL: Institution = {
+function defineInstitution(
+  institution: Pick<
+    Institution,
+    "id" | "name" | "shortName" | "kind" | "summary" | "memberNoun" | "idLabel"
+  > & { label: string; futureApex: string },
+): Institution {
+  const primaryHostname = `${institution.label}.backfire.app`;
+  const mailHostname = `mail.${institution.label}.backfire.app`;
+  const helpHostname = `help.${institution.label}.backfire.app`;
+  const futureApex = institution.futureApex;
+  const futureHostnames = [
+    futureApex,
+    `www.${futureApex}`,
+    `mail.${futureApex}`,
+    `help.${futureApex}`,
+  ];
+  const currentHostnames = [primaryHostname, mailHostname, helpHostname];
+  return {
+    id: institution.id,
+    name: institution.name,
+    shortName: institution.shortName,
+    kind: institution.kind,
+    summary: institution.summary,
+    currentHostnames,
+    futureHostnames,
+    hostnames: [...currentHostnames, ...futureHostnames],
+    portalHostnames: [primaryHostname, futureApex, `www.${futureApex}`],
+    mailHostname,
+    helpHostname,
+    futureMailHostname: `mail.${futureApex}`,
+    futureHelpHostname: `help.${futureApex}`,
+    primaryHostname,
+    cookieDomain: primaryHostname,
+    futureCookieDomain: futureApex,
+    memberNoun: institution.memberNoun,
+    idLabel: institution.idLabel,
+  };
+}
+
+export const HEARTHWELL: Institution = defineInstitution({
   id: "hearthwell",
   name: "Hearthwell Credit Union",
   shortName: "Hearthwell",
   kind: "credit-union",
   summary: "Fictional credit union portal with accounts, activity, and a transfer screen.",
-  portalHostnames: ["hearthwellcu.com", "www.hearthwellcu.com"],
-  mailHostname: "mail.hearthwellcu.com",
-  helpHostname: "help.hearthwellcu.com",
-  hostnames: [
-    "hearthwellcu.com",
-    "www.hearthwellcu.com",
-    "mail.hearthwellcu.com",
-    "help.hearthwellcu.com",
-  ],
-  primaryHostname: "hearthwellcu.com",
-  cookieDomain: "hearthwellcu.com",
+  label: "hearthwell",
+  futureApex: "hearthwellcu.com",
   memberNoun: "member",
   idLabel: "Member number",
-};
+});
 
-export const COPPERVALE: Institution = {
+export const COPPERVALE: Institution = defineInstitution({
   id: "coppervale",
   name: "Coppervale Credit Union",
   shortName: "Coppervale",
   kind: "credit-union",
   summary: "Fictional credit union portal with a copper-and-teal layout, accounts, and a transfer screen.",
-  portalHostnames: ["coppervalecu.com", "www.coppervalecu.com"],
-  mailHostname: "mail.coppervalecu.com",
-  helpHostname: "help.coppervalecu.com",
-  hostnames: [
-    "coppervalecu.com",
-    "www.coppervalecu.com",
-    "mail.coppervalecu.com",
-    "help.coppervalecu.com",
-  ],
-  primaryHostname: "coppervalecu.com",
-  cookieDomain: "coppervalecu.com",
+  label: "coppervale",
+  futureApex: "coppervalecu.com",
   memberNoun: "member",
   idLabel: "Member number",
-};
+});
 
-export const WISPWELL: Institution = {
+export const WISPWELL: Institution = defineInstitution({
   id: "wispwell",
   name: "Wispwell Bank",
   shortName: "Wispwell",
   kind: "bank",
   summary: "Fictional bank portal with a navy layout, accounts, activity, and a transfer screen.",
-  portalHostnames: ["wispwellbank.com", "www.wispwellbank.com"],
-  mailHostname: "mail.wispwellbank.com",
-  helpHostname: "help.wispwellbank.com",
-  hostnames: [
-    "wispwellbank.com",
-    "www.wispwellbank.com",
-    "mail.wispwellbank.com",
-    "help.wispwellbank.com",
-  ],
-  primaryHostname: "wispwellbank.com",
-  cookieDomain: "wispwellbank.com",
+  label: "wispwell",
+  futureApex: "wispwellbank.com",
   memberNoun: "customer",
   idLabel: "Customer number",
-};
+});
 
 const INSTITUTIONS = new Map<string, Institution>([
   [HEARTHWELL.id, HEARTHWELL],
@@ -112,10 +129,10 @@ export function baitSiteKind(host: string): "portal" | "mail" | "help" | null {
     return null;
   }
   const hostname = host.toLowerCase();
-  if (hostname === institution.mailHostname) {
+  if (hostname === institution.mailHostname || hostname === institution.futureMailHostname) {
     return "mail";
   }
-  if (hostname === institution.helpHostname) {
+  if (hostname === institution.helpHostname || hostname === institution.futureHelpHostname) {
     return "help";
   }
   return "portal";
@@ -125,12 +142,28 @@ export function allBaitHostnames(): string[] {
   return listInstitutions().flatMap((institution) => institution.hostnames);
 }
 
+export function allCurrentBaitHostnames(): string[] {
+  return listInstitutions().flatMap((institution) => institution.currentHostnames);
+}
+
+export function portalCookieDomain(host: string): string | undefined {
+  const institution = institutionForHost(host);
+  if (!institution) {
+    return undefined;
+  }
+  const hostname = host.toLowerCase();
+  if (institution.futureHostnames.includes(hostname)) {
+    return institution.futureCookieDomain;
+  }
+  return institution.cookieDomain;
+}
+
 export function publicInstitution(institution: Institution) {
   return {
     id: institution.id,
     name: institution.name,
     hostname: institution.primaryHostname,
-    hostnames: institution.hostnames,
+    hostnames: institution.currentHostnames,
     mailHostname: institution.mailHostname,
     helpHostname: institution.helpHostname,
     kind: institution.kind,

@@ -109,7 +109,7 @@ export function dashboardHtml(): string {
     .doc-table td.action, .doc-table th.action { white-space: nowrap; }
     .doc-table .file-mark { display: none; }
     a { color: var(--brand); }
-    .unlock-url { word-break: break-all; }
+    .credential-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; color: var(--ink); word-break: break-all; }
     .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
     .account-row { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 8px; margin-bottom: 8px; }
     .confirm { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
@@ -163,7 +163,8 @@ export function dashboardHtml(): string {
       portalEvents: [],
       persona: null,
       documents: [],
-      unlockUrl: "",
+      bankUsername: "",
+      bankPassword: "",
       confirmRevoke: false,
       adminUsers: [],
       adminError: "",
@@ -234,7 +235,7 @@ export function dashboardHtml(): string {
     function renderAuth(mode) {
       setWho();
       const signup = mode === "signup";
-      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. They open only with a one-time unlock link.</p><p class="muted">Portals and bait sites use original fictional designs. They are not copies of a real bank, credit union, or mailbox.</p></section></div>';
+      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. Each session gets a bank username and password for the bait to use on the sign-in form.</p><p class="muted">Portals and bait sites use original fictional designs. They are not copies of a real bank, credit union, or mailbox.</p></section></div>';
       const password = document.getElementById("password");
       const hint = document.getElementById("pw-hint");
       password.addEventListener("input", function () {
@@ -577,7 +578,7 @@ export function dashboardHtml(): string {
       const cards = state.institutions.map(function (inst, index) {
         return '<button class="choice" type="button" data-inst="' + escapeHtml(inst.id) + '" aria-pressed="' + (index === 0 ? "true" : "false") + '"><strong>' + escapeHtml(inst.name) + '</strong><div class="muted">' + escapeHtml(inst.hostname) + '</div><div>' + escapeHtml(inst.summary || "Fictional institution portal with accounts, activity, and a transfer screen.") + '</div></button>';
       }).join("");
-      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><section class="card"><h1>Start a bait session</h1><p class="muted">Choose a bait tool, then the fictional institution the portal should present.</p><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div><h2 style="margin-top:24px">Institution</h2><div class="stack" id="choices">' + cards + '</div><p class="error" id="start-error" hidden></p><div class="row" style="margin-top:24px"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div>';
+      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><section class="card"><h1>Start a bait session</h1><p class="muted">Choose a bait tool, then the fictional institution the portal should present. Leave the bank username and password blank to generate them.</p><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div><h2 style="margin-top:24px">Institution</h2><div class="stack" id="choices">' + cards + '</div><h2 style="margin-top:24px">Bank sign-in</h2><div class="grid-2"><label><span>Username</span><input id="bank-username" name="bankUsername" autocomplete="off" maxlength="32" placeholder="Generated if blank"></label><label><span>Password</span><span class="password-row"><input id="bank-password" name="bankPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="Generated if blank"><button class="btn btn-secondary" type="button" id="toggle-bank-password">Show</button></span><small class="hint">Use at least 10 characters when you set a password.</small></label></div><p class="error" id="start-error" hidden></p><div class="row" style="margin-top:24px"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div>';
       document.getElementById("back").onclick = renderHome;
       document.getElementById("cancel").onclick = renderHome;
       let selectedTool = firstAvailable && firstAvailable.id;
@@ -595,6 +596,12 @@ export function dashboardHtml(): string {
           app.querySelectorAll("[data-inst]").forEach(function (other) { other.setAttribute("aria-pressed", other === button ? "true" : "false"); });
         };
       });
+      const bankPassword = document.getElementById("bank-password");
+      document.getElementById("toggle-bank-password").onclick = function () {
+        const hidden = bankPassword.type === "password";
+        bankPassword.type = hidden ? "text" : "password";
+        this.textContent = hidden ? "Hide" : "Show";
+      };
       document.getElementById("create").onclick = async function () {
         const error = document.getElementById("start-error");
         if (selectedTool !== "fake-institution") {
@@ -602,17 +609,17 @@ export function dashboardHtml(): string {
           error.textContent = "Choose Fake institution to start this session. Persona kits and Evidence capture are added in the workspace after the session exists.";
           return;
         }
-        const result = await api("/api/sessions", { method: "POST", body: JSON.stringify({ institutionId: selected }) });
+        const result = await api("/api/sessions", { method: "POST", body: JSON.stringify({ institutionId: selected, bankUsername: document.getElementById("bank-username").value.trim(), bankPassword: document.getElementById("bank-password").value }) });
         if (!result.response.ok) {
           error.hidden = false;
           error.textContent = result.data.error || "Could not create the session.";
           return;
         }
-        await openSession(result.data.sessionId, result.data.unlockUrl);
+        await openSession(result.data.sessionId);
       };
     }
 
-    async function openSession(sessionId, unlockUrl) {
+    async function openSession(sessionId) {
       const result = await api("/api/sessions/" + sessionId);
       if (result.response.status === 401) {
         state.user = null;
@@ -620,7 +627,7 @@ export function dashboardHtml(): string {
         return;
       }
       if (!result.response.ok) {
-        renderError("Could not open the workspace", result.data.error || "This session could not be loaded.", function () { openSession(sessionId, unlockUrl); });
+        renderError("Could not open the workspace", result.data.error || "This session could not be loaded.", function () { openSession(sessionId); });
         return;
       }
       state.current = result.data.session;
@@ -632,7 +639,8 @@ export function dashboardHtml(): string {
       state.portalEvents = result.data.portalEvents || [];
       state.persona = result.data.persona || null;
       state.documents = result.data.documents || [];
-      state.unlockUrl = unlockUrl || "";
+      state.bankUsername = result.data.session.bankUsername || "";
+      state.bankPassword = result.data.session.bankPassword || "";
       state.confirmRevoke = false;
       renderSession();
     }
@@ -650,7 +658,7 @@ export function dashboardHtml(): string {
         return '<li><span class="muted">' + escapeHtml(formatWhen(event.createdAt)) + '</span><span>' + escapeHtml(event.summary) + '</span></li>';
       }).join("");
       const empty = '<p class="muted">No timeline events yet.</p>';
-      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, persona saved, evidence added, session expired, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
+      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, bank credentials updated, portal login, ledger edit, persona saved, evidence added, session expired, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
     }
 
     function formatBytes(value) {
@@ -677,8 +685,8 @@ export function dashboardHtml(): string {
       const rows = state.portalEvents.map(function (event) {
         return '<tr><td>' + escapeHtml(event.summary) + '<div class="muted">' + escapeHtml(event.path) + '<span class="file-when"> · ' + escapeHtml(formatWhen(event.createdAt)) + '</span></div></td><td class="nowrap col-type">' + escapeHtml(event.kind.replaceAll("_", " ")) + '</td><td class="num nowrap col-added">' + escapeHtml(formatWhen(event.createdAt)) + '</td></tr>';
       }).join("");
-      const empty = '<p>No portal events yet.</p><p class="muted">Unlock, login, page views, and failed transfers appear here after the bait portal is used.</p>';
-      return '<section class="card"><h2>Portal event log</h2><p class="muted">This log is captured automatically from the token-gated portal on this session.</p>' + (state.portalEvents.length ? '<div class="table-wrap"><table class="evidence-table"><thead><tr><th>Event</th><th class="nowrap col-type">Kind</th><th class="num nowrap col-added">When</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section>';
+      const empty = '<p>No portal events yet.</p><p class="muted">Login, page views, and failed transfers appear here after the bait portal is used.</p>';
+      return '<section class="card"><h2>Portal event log</h2><p class="muted">This log is captured automatically from the bank portal on this session.</p>' + (state.portalEvents.length ? '<div class="table-wrap"><table class="evidence-table"><thead><tr><th>Event</th><th class="nowrap col-type">Kind</th><th class="num nowrap col-added">When</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section>';
     }
 
     function exportBlock() {
@@ -714,7 +722,7 @@ export function dashboardHtml(): string {
           error.textContent = data.error || "Could not upload that file.";
           return;
         }
-        await openSession(state.current.sessionId, state.unlockUrl);
+        await openSession(state.current.sessionId);
         const saved = document.getElementById("evidence-ok");
         if (saved) {
           saved.hidden = false;
@@ -773,7 +781,7 @@ export function dashboardHtml(): string {
           error.textContent = result.data.error || "Could not save the persona.";
           return;
         }
-        await openSession(state.current.sessionId, state.unlockUrl);
+        await openSession(state.current.sessionId);
         const saved = document.getElementById("persona-ok");
         if (saved) {
           saved.hidden = false;
@@ -812,7 +820,7 @@ export function dashboardHtml(): string {
           error.textContent = result.data.error || "Could not save the note.";
           return;
         }
-        await openSession(state.current.sessionId, state.unlockUrl);
+        await openSession(state.current.sessionId);
       };
     }
 
@@ -842,36 +850,74 @@ export function dashboardHtml(): string {
         toolsBlock() +
         personaBlock(true) +
         documentsBlock() +
-        (state.unlockUrl ? '<section class="card"><h2>Unlock link</h2><p>Open this once on the machine that has the hosts file. The link works a single time.</p><p class="unlock-url"><a href="' + escapeHtml(state.unlockUrl) + '">' + escapeHtml(state.unlockUrl) + '</a></p><div class="row"><button class="btn btn-secondary" id="copy-unlock" type="button">Copy unlock link</button></div><p class="muted">Portal number: ' + escapeHtml(ledger.member.memberNumber) + '. Any password is accepted after unlock. The same unlock covers the member inbox and support desk on this institution zone.</p>' + (session.mailHostname ? '<p class="muted">Inbox: ' + escapeHtml(session.mailHostname) + ' · Help: ' + escapeHtml(session.helpHostname || "") + '</p>' : "") + '</section>' : '<section class="card"><h2>Unlock link</h2><p class="muted">The original unlock link is shown only when the session is created or reminted.</p><button class="btn btn-secondary" id="remint" type="button">Issue a new unlock link</button></section>') +
+        '<section class="card"><h2>Bank sign-in</h2><p>Give the bait these credentials. The bank site, inbox, and support desk all use this username and password. The password is not placed in a URL.</p><p>Portal: <a href="https://' + escapeHtml(session.hostname) + '/">' + escapeHtml(session.hostname) + '</a></p>' + (session.mailHostname ? '<p class="muted">Inbox: ' + escapeHtml(session.mailHostname) + ' · Help: ' + escapeHtml(session.helpHostname || "") + '</p>' : "") + '<p><span class="muted">Username</span><br><span class="credential-value" id="bank-username-value">' + escapeHtml(state.bankUsername) + '</span></p><p><span class="muted">Password</span><br><span class="credential-value" id="bank-password-value">' + escapeHtml(state.bankPassword) + '</span></p><div class="row"><button class="btn btn-secondary" id="copy-username" type="button">Copy username</button><button class="btn btn-secondary" id="copy-password" type="button">Copy password</button><button class="btn btn-secondary" id="generate-credentials" type="button">Generate new username and password</button></div><form id="credential-form" style="margin-top:24px"><div class="grid-2"><label><span>Set username</span><input name="bankUsername" maxlength="32" value="' + escapeHtml(state.bankUsername) + '" required></label><label><span>Set password</span><span class="password-row"><input id="set-bank-password" name="bankPassword" type="password" maxlength="64" value="' + escapeHtml(state.bankPassword) + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle-set-password">Show</button></span></label></div><p class="error" id="credential-error" hidden></p><p class="ok" id="credential-ok" hidden></p><button class="btn btn-primary" type="submit">Save bank sign-in</button></form></section>' +
         '<section class="card"><h2>Hosts file</h2><p>Map this session’s fictional hostnames on the bait machine only. Download the helper for that computer, then run it.</p><div class="row"><a class="btn btn-secondary" href="' + helper("windows") + '">Download Windows helper</a><a class="btn btn-secondary" href="' + helper("macos") + '">Download macOS helper</a><a class="btn btn-secondary" href="' + helper("linux") + '">Download Linux helper</a></div><p class="muted" style="margin-top:16px">Windows: run the PowerShell file as Administrator. macOS and Linux: run <code>sudo bash backfire-hosts.sh</code>.</p></section>' +
         notesBlock(false) +
         evidenceBlock() +
         portalEventsBlock() +
         exportBlock() +
         timelineBlock() +
-        '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the ' + escapeHtml(session.institutionName || "institution") + ' portal after unlock. Member name and number come from the persona kit and update it when you save.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
+        '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the ' + escapeHtml(session.institutionName || "institution") + ' portal after the bait signs in. Member name and number come from the persona kit and update it when you save.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
       document.getElementById("back").onclick = loadHome;
       bindNotes();
       bindEvidence();
       bindPersona();
-      const copyUnlock = document.getElementById("copy-unlock");
-      if (copyUnlock) copyUnlock.onclick = async function () {
+      const copyUsername = document.getElementById("copy-username");
+      if (copyUsername) copyUsername.onclick = async function () {
         try {
-          await navigator.clipboard.writeText(state.unlockUrl);
-          copyUnlock.textContent = "Copied";
+          await navigator.clipboard.writeText(state.bankUsername);
+          copyUsername.textContent = "Copied";
         } catch (err) {
-          copyUnlock.textContent = "Copy failed";
+          copyUsername.textContent = "Copy failed";
         }
       };
-      const remint = document.getElementById("remint");
-      if (remint) remint.onclick = async function () {
-        const result = await api("/api/sessions/" + session.sessionId + "/unlock", { method: "POST", body: "{}" });
+      const copyPassword = document.getElementById("copy-password");
+      if (copyPassword) copyPassword.onclick = async function () {
+        try {
+          await navigator.clipboard.writeText(state.bankPassword);
+          copyPassword.textContent = "Copied";
+        } catch (err) {
+          copyPassword.textContent = "Copy failed";
+        }
+      };
+      const generateCredentials = document.getElementById("generate-credentials");
+      if (generateCredentials) generateCredentials.onclick = async function () {
+        const result = await api("/api/sessions/" + session.sessionId + "/credentials", { method: "POST", body: JSON.stringify({ generate: true }) });
         if (!result.response.ok) {
-          renderError("Could not issue a new unlock link", result.data.error || "The unlock link was not reminted.", function () { openSession(session.sessionId); });
+          renderError("Could not generate a new bank sign-in", result.data.error || "The username and password were not changed.", function () { openSession(session.sessionId); });
           return;
         }
-        state.unlockUrl = result.data.unlockUrl;
-        renderSession();
+        await openSession(session.sessionId);
+      };
+      const setPassword = document.getElementById("set-bank-password");
+      const toggleSetPassword = document.getElementById("toggle-set-password");
+      if (toggleSetPassword && setPassword) toggleSetPassword.onclick = function () {
+        const hidden = setPassword.type === "password";
+        setPassword.type = hidden ? "text" : "password";
+        toggleSetPassword.textContent = hidden ? "Hide" : "Show";
+      };
+      const credentialForm = document.getElementById("credential-form");
+      if (credentialForm) credentialForm.onsubmit = async function (event) {
+        event.preventDefault();
+        const form = event.target;
+        const error = document.getElementById("credential-error");
+        const ok = document.getElementById("credential-ok");
+        const result = await api("/api/sessions/" + session.sessionId + "/credentials", {
+          method: "POST",
+          body: JSON.stringify({ bankUsername: form.bankUsername.value.trim(), bankPassword: form.bankPassword.value })
+        });
+        if (!result.response.ok) {
+          error.hidden = false;
+          ok.hidden = true;
+          error.textContent = result.data.error || "Could not save the bank sign-in.";
+          return;
+        }
+        await openSession(session.sessionId);
+        const saved = document.getElementById("credential-ok");
+        if (saved) {
+          saved.hidden = false;
+          saved.textContent = "Bank username and password saved.";
+        }
       };
       document.getElementById("revoke").onclick = function () {
         state.confirmRevoke = true;
@@ -925,7 +971,7 @@ export function dashboardHtml(): string {
           error.textContent = result.data.error || "Could not save the ledger.";
           return;
         }
-        await openSession(session.sessionId, state.unlockUrl);
+        await openSession(session.sessionId);
         const saved = document.getElementById("ledger-ok");
         if (saved) {
           saved.hidden = false;

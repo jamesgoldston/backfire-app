@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { tokensMatch } from "./crypto";
+import { hashToken, randomToken, tokensMatch, verifyPassword } from "./crypto";
 import { BAIT_SUPPORT_TOOL_ID, BAIT_WEBMAIL_TOOL_ID, FAKE_INSTITUTION_TOOL_ID } from "./tools";
 import type {
   BaitLedger,
@@ -30,6 +30,9 @@ type MetaRow = {
   portal_token_hash: string;
   unlock_token_hash: string;
   unlock_consumed: number;
+  bank_username: string;
+  bank_password: string;
+  bank_password_hash: string;
   status: SessionStatus;
   created_at: number;
   expires_at: number;
@@ -115,7 +118,7 @@ function mapMeta(row: MetaRow): BaitSessionMeta {
     status: expired ? "expired" : row.status,
     createdAt: row.created_at,
     expiresAt: row.expires_at,
-    unlockConsumed: row.unlock_consumed === 1,
+    bankUsername: row.bank_username ?? "",
   };
 }
 
@@ -199,7 +202,24 @@ export class BaitSession extends DurableObject<Env> {
           phone_alias TEXT NOT NULL
         );
       `);
+      this.ensureCredentialColumns();
     });
+  }
+
+  private ensureCredentialColumns(): void {
+    const columns = this.ctx.storage.sql
+      .exec<{ name: string }>("PRAGMA table_info(meta)")
+      .toArray()
+      .map((column) => column.name);
+    if (!columns.includes("bank_username")) {
+      this.ctx.storage.sql.exec("ALTER TABLE meta ADD COLUMN bank_username TEXT NOT NULL DEFAULT ''");
+    }
+    if (!columns.includes("bank_password")) {
+      this.ctx.storage.sql.exec("ALTER TABLE meta ADD COLUMN bank_password TEXT NOT NULL DEFAULT ''");
+    }
+    if (!columns.includes("bank_password_hash")) {
+      this.ctx.storage.sql.exec("ALTER TABLE meta ADD COLUMN bank_password_hash TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   private readMetaRow(): MetaRow | null {
@@ -207,7 +227,7 @@ export class BaitSession extends DurableObject<Env> {
       this.ctx.storage.sql
         .exec<MetaRow>(
           `SELECT session_id, user_id, institution_id, hostname, portal_token_hash, unlock_token_hash,
-                  unlock_consumed, status, created_at, expires_at
+                  unlock_consumed, bank_username, bank_password, bank_password_hash, status, created_at, expires_at
            FROM meta LIMIT 1`,
         )
         .toArray()[0] ?? null
@@ -325,7 +345,9 @@ export class BaitSession extends DurableObject<Env> {
     institutionId: string;
     hostname: string;
     portalTokenHash: string;
-    unlockTokenHash: string;
+    bankUsername: string;
+    bankPassword: string;
+    bankPasswordHash: string;
     createdAt: number;
     expiresAt: number;
     ledger: SeedLedger;
@@ -335,14 +357,16 @@ export class BaitSession extends DurableObject<Env> {
     this.ctx.storage.sql.exec(
       `INSERT INTO meta (
          session_id, user_id, institution_id, hostname, portal_token_hash, unlock_token_hash,
-         unlock_consumed, status, created_at, expires_at
-       ) VALUES (?, ?, ?, ?, ?, ?, 0, 'active', ?, ?)`,
+         unlock_consumed, bank_username, bank_password, bank_password_hash, status, created_at, expires_at
+       ) VALUES (?, ?, ?, ?, ?, '', 1, ?, ?, ?, 'active', ?, ?)`,
       input.sessionId,
       input.userId,
       input.institutionId,
       input.hostname,
       input.portalTokenHash,
-      input.unlockTokenHash,
+      input.bankUsername,
+      input.bankPassword,
+      input.bankPasswordHash,
       input.createdAt,
       input.expiresAt,
     );
@@ -387,7 +411,7 @@ export class BaitSession extends DurableObject<Env> {
       status: "active",
       createdAt: input.createdAt,
       expiresAt: input.expiresAt,
-      unlockConsumed: false,
+      bankUsername: input.bankUsername,
     };
   }
 
@@ -442,21 +466,63 @@ export class BaitSession extends DurableObject<Env> {
     return { member, accounts, transactions };
   }
 
-  async consumeUnlockToken(token: string): Promise<{ portalTokenNeeded: true; expiresAt: number } | null> {
+  async getBankCredentials(): Promise<{ username: string; password: string } | null> {
+    const row = this.readMetaRow();
+    if (!row) {
+      return null;
+    }
+    return {
+      username: row.bank_username ?? "",
+      password: row.bank_password ?? "",
+    };
+  }
+
+  async verifyBankLogin(username: string, password: string): Promise<boolean> {
+    const row = this.readMetaRow();
+    if (!row) {
+      return false;
+    }
+    const current = this.expireIfNeeded(row);
+    if (current.status !== "active" || !current.bank_username || !current.bank_password_hash) {
+      return false;
+    }
+    if (username !== current.bank_username) {
+      return false;
+    }
+    return verifyPassword(password, current.bank_password_hash);
+  }
+
+  async setBankCredentials(
+    username: string,
+    password: string,
+    passwordHash: string,
+  ): Promise<BaitSessionMeta | null> {
     const row = this.readMetaRow();
     if (!row) {
       return null;
     }
     const current = this.expireIfNeeded(row);
-    if (current.status !== "active" || current.unlock_consumed === 1) {
+    if (current.status !== "active") {
       return null;
     }
-    if (!(await tokensMatch(token, current.unlock_token_hash))) {
-      return null;
-    }
-    this.ctx.storage.sql.exec("UPDATE meta SET unlock_consumed = 1 WHERE session_id = ?", current.session_id);
-    this.appendTimeline("unlock_used", "Unlock link used");
-    return { portalTokenNeeded: true, expiresAt: current.expires_at };
+    this.ctx.storage.sql.exec(
+      `UPDATE meta
+       SET bank_username = ?, bank_password = ?, bank_password_hash = ?, portal_token_hash = ?
+       WHERE session_id = ?`,
+      username,
+      password,
+      passwordHash,
+      await hashToken(randomToken()),
+      current.session_id,
+    );
+    this.ctx.storage.sql.exec("UPDATE portal_ui SET signed_in = 0");
+    this.appendTimeline("credentials_updated", "Bank username and password updated");
+    return mapMeta({
+      ...current,
+      bank_username: username,
+      bank_password: password,
+      bank_password_hash: passwordHash,
+    });
   }
 
   async portalTokenHash(): Promise<string | null> {
@@ -509,23 +575,6 @@ export class BaitSession extends DurableObject<Env> {
     }
     await this.env.DIRECTORY.getByName("global").unregisterSessionHostnames(current.session_id);
     await this.env.USER_ACCOUNT.getByName(current.user_id).setSessionStatus(current.session_id, "expired");
-  }
-
-  async remintUnlockToken(unlockTokenHash: string): Promise<BaitSessionMeta | null> {
-    const row = this.readMetaRow();
-    if (!row) {
-      return null;
-    }
-    const current = this.expireIfNeeded(row);
-    if (current.status !== "active") {
-      return null;
-    }
-    this.ctx.storage.sql.exec(
-      "UPDATE meta SET unlock_token_hash = ?, unlock_consumed = 0 WHERE session_id = ?",
-      unlockTokenHash,
-      current.session_id,
-    );
-    return mapMeta({ ...current, unlock_consumed: 0 });
   }
 
   async updateLedger(ledger: BaitLedger): Promise<BaitLedger | null> {

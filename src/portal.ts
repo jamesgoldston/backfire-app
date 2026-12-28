@@ -10,11 +10,13 @@ import {
   getInstitution,
   HEARTHWELL,
   institutionForHost,
+  portalCookieDomain,
   type Institution,
 } from "./institutions";
 import {
   portalAccountHtml,
   portalAccountsHtml,
+  portalActivityHtml,
   portalLoginHtml,
   portalMissingHtml,
   portalTransferHtml,
@@ -36,8 +38,8 @@ import {
 } from "./ui/support-view";
 import type { AppEnv, BaitLedger } from "./types";
 
-const UNLOCK_LIMIT = 20;
-const UNLOCK_WINDOW_MS = 60_000;
+const LOGIN_LIMIT = 20;
+const LOGIN_WINDOW_MS = 60_000;
 
 function directory(env: AppEnv) {
   return env.DIRECTORY.getByName("global");
@@ -74,6 +76,16 @@ function institutionFromSession(institutionId: string, host: string): Institutio
   return getInstitution(institutionId) ?? institutionForHost(host) ?? HEARTHWELL;
 }
 
+function loginPageForSite(site: "portal" | "mail" | "help" | null, institution: Institution, error?: string, username = ""): string {
+  if (site === "mail") {
+    return webmailLoginHtml(institution, error, username);
+  }
+  if (site === "help") {
+    return supportLoginHtml(institution, error, username);
+  }
+  return portalLoginHtml(institution, error, username);
+}
+
 async function handleMail(
   request: Request,
   env: AppEnv,
@@ -88,21 +100,18 @@ async function handleMail(
 
   if (url.pathname === "/login" && request.method === "POST") {
     const form = await readForm(request);
-    const memberNumber = (form.get("memberNumber") ?? "").trim();
+    const username = (form.get("username") ?? "").trim();
     const password = form.get("password") ?? "";
-    if (!memberNumber || !password) {
-      return htmlResponse(webmailLoginHtml(institution, `Enter the ${institution.idLabel.toLowerCase()} and password.`), 400);
+    if (!username || !password) {
+      return htmlResponse(webmailLoginHtml(institution, "Enter the username and password."), 400);
     }
-    if (memberNumber !== ledger.member.memberNumber) {
+    if (!(await session.verifyBankLogin(username, password))) {
       await recordPortalEvent(env, sessionId, {
         kind: "login_failed",
         path: "/login",
         summary: "Inbox login failed",
       });
-      return htmlResponse(
-        webmailLoginHtml(institution, `That ${institution.idLabel.toLowerCase()} does not match this session.`),
-        401,
-      );
+      return htmlResponse(webmailLoginHtml(institution, "That username or password does not match this session."), 401);
     }
     await session.setPortalSignedIn(true);
     await recordPortalEvent(env, sessionId, {
@@ -205,22 +214,19 @@ async function handleSupport(
 
   if (url.pathname === "/login" && request.method === "POST") {
     const form = await readForm(request);
-    const memberNumber = (form.get("memberNumber") ?? "").trim();
+    const username = (form.get("username") ?? "").trim();
     const password = form.get("password") ?? "";
-    if (!memberNumber || !password) {
-      return htmlResponse(
-        supportLoginHtml(institution, `Enter the ${institution.idLabel.toLowerCase()} and password.`),
-        400,
-      );
+    if (!username || !password) {
+      return htmlResponse(supportLoginHtml(institution, "Enter the username and password."), 400);
     }
-    if (memberNumber !== ledger.member.memberNumber) {
+    if (!(await session.verifyBankLogin(username, password))) {
       await recordPortalEvent(env, sessionId, {
         kind: "login_failed",
         path: "/login",
         summary: "Support desk login failed",
       });
       return htmlResponse(
-        supportLoginHtml(institution, `That ${institution.idLabel.toLowerCase()} does not match this session.`),
+        supportLoginHtml(institution, "That username or password does not match this session."),
         401,
       );
     }
@@ -323,22 +329,19 @@ async function handleInstitutionPortal(
 
   if (url.pathname === "/login" && request.method === "POST") {
     const form = await readForm(request);
-    const memberNumber = (form.get("memberNumber") ?? "").trim();
+    const username = (form.get("username") ?? "").trim();
     const password = form.get("password") ?? "";
-    if (!memberNumber || !password) {
-      return htmlResponse(
-        portalLoginHtml(institution, `Enter the ${institution.idLabel.toLowerCase()} and password.`),
-        400,
-      );
+    if (!username || !password) {
+      return htmlResponse(portalLoginHtml(institution, "Enter the username and password."), 400);
     }
-    if (memberNumber !== ledger.member.memberNumber) {
+    if (!(await session.verifyBankLogin(username, password))) {
       await recordPortalEvent(env, sessionId, {
         kind: "login_failed",
         path: "/login",
         summary: "Portal login failed",
       });
       return htmlResponse(
-        portalLoginHtml(institution, `That ${institution.idLabel.toLowerCase()} does not match this session.`),
+        portalLoginHtml(institution, "That username or password does not match this session."),
         401,
       );
     }
@@ -380,6 +383,15 @@ async function handleInstitutionPortal(
       summary: "Viewed accounts",
     });
     return htmlResponse(portalAccountsHtml(institution, ledger));
+  }
+
+  if (url.pathname === "/activity") {
+    await recordPortalEvent(env, sessionId, {
+      kind: "page_view",
+      path: "/activity",
+      summary: "Viewed activity",
+    });
+    return htmlResponse(portalActivityHtml(institution, ledger));
   }
 
   const accountMatch = url.pathname.match(/^\/accounts\/([^/]+)$/);
@@ -430,16 +442,54 @@ async function handleInstitutionPortal(
   return htmlResponse(portalMissingHtml(institution), 404);
 }
 
+async function completeBankLogin(
+  request: Request,
+  env: AppEnv,
+  host: string,
+  sessionId: string,
+  expiresAt: number,
+  redirectTo: string,
+): Promise<Response> {
+  const portalToken = randomToken();
+  const session = baitSession(env, sessionId);
+  await session.setPortalTokenHash(await hashToken(portalToken));
+  await session.setPortalSignedIn(true);
+  const maxAge = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: redirectTo,
+      "set-cookie": setPortalCookie(request, portalToken, maxAge, portalCookieDomain(host)),
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex",
+    },
+  });
+}
+
 export async function handlePortal(request: Request, env: AppEnv): Promise<Response> {
   const url = new URL(request.url);
   const host = requestHost(request);
-  const hostInstitution = institutionForHost(host);
 
-  if (url.pathname === "/unlock") {
+  if (url.searchParams.has("token") || url.searchParams.has("password")) {
+    return blankNotFound();
+  }
+
+  const hostInstitution = institutionForHost(host);
+  if (!hostInstitution) {
+    return blankNotFound();
+  }
+
+  const mapped = await activeHostnameSession(env, host);
+  const institution = mapped
+    ? institutionFromSession(mapped.meta.institutionId, host)
+    : hostInstitution;
+  const site = baitSiteKind(host);
+
+  if (url.pathname === "/login" && request.method === "POST") {
     const allowed = await directory(env).consumeRateLimit(
-      `unlock:${clientIp(request)}:${host}`,
-      UNLOCK_LIMIT,
-      UNLOCK_WINDOW_MS,
+      `portal-login:${clientIp(request)}:${host}`,
+      LOGIN_LIMIT,
+      LOGIN_WINDOW_MS,
     );
     if (!allowed) {
       return new Response(null, {
@@ -447,63 +497,75 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
         headers: { "cache-control": "no-store", "x-robots-tag": "noindex" },
       });
     }
-    const token = url.searchParams.get("token") ?? "";
-    const mapped = await activeHostnameSession(env, host);
-    if (!token || !mapped) {
-      return blankNotFound();
+    const form = await readForm(request);
+    const username = (form.get("username") ?? "").trim();
+    const password = form.get("password") ?? "";
+    if (!username || !password) {
+      return htmlResponse(loginPageForSite(site, institution, "Enter the username and password.", username), 400);
     }
-    const consumed = await baitSession(env, mapped.record.sessionId).consumeUnlockToken(token);
-    if (!consumed) {
-      return blankNotFound();
+    const session = mapped ? baitSession(env, mapped.record.sessionId) : null;
+    if (!mapped || !session || !(await session.verifyBankLogin(username, password))) {
+      if (mapped) {
+        await recordPortalEvent(env, mapped.record.sessionId, {
+          kind: "login_failed",
+          path: "/login",
+          summary: "Portal login failed",
+        });
+      }
+      return htmlResponse(
+        loginPageForSite(site, institution, "That username or password does not match this session.", username),
+        401,
+      );
     }
     await recordPortalEvent(env, mapped.record.sessionId, {
-      kind: "unlock",
-      path: "/unlock",
-      summary: "Unlock link used",
+      kind: "login",
+      path: "/login",
+      summary: "Portal login",
     });
-    const portalToken = randomToken();
-    await baitSession(env, mapped.record.sessionId).setPortalTokenHash(await hashToken(portalToken));
-    await baitSession(env, mapped.record.sessionId).setPortalSignedIn(false);
-    const maxAge = Math.max(0, Math.floor((consumed.expiresAt - Date.now()) / 1000));
-    return new Response(null, {
-      status: 302,
-      headers: {
-        location: "/",
-        "set-cookie": setPortalCookie(request, portalToken, maxAge, hostInstitution?.cookieDomain),
-        "cache-control": "no-store",
-        "x-robots-tag": "noindex",
-      },
-    });
+    return completeBankLogin(
+      request,
+      env,
+      host,
+      mapped.record.sessionId,
+      mapped.meta.expiresAt,
+      site === "portal" || !site ? "/accounts" : "/",
+    );
   }
 
-  if (url.searchParams.has("token")) {
-    return blankNotFound();
-  }
-
-  const mapped = await activeHostnameSession(env, host);
-  const cookie = readPortalCookie(request);
-  if (!mapped || !cookie) {
-    return blankNotFound();
-  }
-  const valid = await baitSession(env, mapped.record.sessionId).validatePortalToken(cookie);
-  if (!valid) {
-    return blankNotFound();
+  if (!mapped) {
+    if (url.pathname === "/" || url.pathname === "/login") {
+      return htmlResponse(loginPageForSite(site, institution));
+    }
+    return redirect("/");
   }
 
   const session = baitSession(env, mapped.record.sessionId);
-  const signedIn = await session.isPortalSignedIn();
   const ledger = await session.getLedger();
   if (!ledger) {
     return blankNotFound();
   }
 
-  const institution = institutionFromSession(mapped.meta.institutionId, host);
-  const site = baitSiteKind(host);
+  const cookie = readPortalCookie(request);
+  const validCookie = cookie ? await session.validatePortalToken(cookie) : null;
+  const signedIn = Boolean(validCookie) && (await session.isPortalSignedIn());
+
+  if (!signedIn) {
+    if (url.pathname === "/" || url.pathname === "/login") {
+      await recordPortalEvent(env, mapped.record.sessionId, {
+        kind: "page_view",
+        path: url.pathname,
+        summary: site === "mail" ? "Viewed inbox sign-in" : site === "help" ? "Viewed support desk sign-in" : "Viewed portal sign-in",
+      });
+      return htmlResponse(loginPageForSite(site, institution));
+    }
+    return redirect("/");
+  }
+
   if (site === "mail") {
-    return handleMail(request, env, mapped.record.sessionId, institution, ledger, signedIn);
+    return handleMail(request, env, mapped.record.sessionId, institution, ledger, true);
   }
   if (site === "help") {
-    return handleSupport(request, env, mapped.record.sessionId, institution, ledger, signedIn);
+    return handleSupport(request, env, mapped.record.sessionId, institution, ledger, true);
   }
-  return handleInstitutionPortal(request, env, mapped.record.sessionId, institution, ledger, signedIn);
+  return handleInstitutionPortal(request, env, mapped.record.sessionId, institution, ledger, true);
 }

@@ -10,20 +10,26 @@ type PortalTheme = {
   layout: "rail" | "top";
 };
 
-const HEARTHWELL_MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1B4332"/><path d="M8 22V14.5L16 8l8 6.5V22H8z" fill="#F6F1E8"/><path d="M13 22v-5h6v5" fill="#B85C38"/></svg>`;
-const COPPERVALE_MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#1F4E5F"/><path d="M6 22c4-8 8-12 10-12s6 4 10 12" fill="none" stroke="#E8C4A8" stroke-width="2.4"/><circle cx="16" cy="13" r="3.2" fill="#C46B3A"/></svg>`;
-const WISPWELL_MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4" fill="#1B2A4A"/><path d="M8 20c2.5-6 5-9 8-9s5.5 3 8 9" fill="none" stroke="#C4A35A" stroke-width="2"/><path d="M11 22h10" stroke="#E8EEF5" stroke-width="2"/></svg>`;
+const HEARTHWELL_MARK = `<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#1B4332"/><path d="M10 34V22.5L24 12l14 10.5V34H10z" fill="#F6F1E8"/><path d="M20 34v-8h8v8" fill="#B85C38"/><circle cx="24" cy="22" r="2.4" fill="#1B4332"/></svg>`;
+const COPPERVALE_MARK = `<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#1F4E5F"/><path d="M8 34c6-12 12-18 16-18s10 6 16 18" fill="none" stroke="#E8C4A8" stroke-width="3"/><circle cx="24" cy="18" r="4.5" fill="#C46B3A"/><path d="M16 36h16" stroke="#F7F1EA" stroke-width="2.4"/></svg>`;
+const WISPWELL_MARK = `<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="6" fill="#1B2A4A"/><path d="M10 30c4-10 8-14 14-14s10 4 14 14" fill="none" stroke="#C4A35A" stroke-width="2.6"/><path d="M14 34h20" stroke="#E8EEF5" stroke-width="2.4"/><circle cx="24" cy="16" r="2.2" fill="#C4A35A"/></svg>`;
 
 function sharedCss(): string {
   return `
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
+    html, body { margin: 0; padding: 0; max-width: 100%; }
+    .shell, .main, .rail, .topbar { min-width: 0; max-width: 100%; }
+    .table-scroll { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .table-scroll table { min-width: 640px; }
     body {
       font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       font-size: 16px;
       line-height: 1.55;
     }
-    .mark { width: 32px; height: 32px; flex: none; }
+    .mark { width: 40px; height: 40px; flex: none; }
+    .site-footer { margin-top: 40px; padding-top: 16px; font-size: 13px; }
+    .login-points { margin: 0 0 24px; padding-left: 20px; }
+    .login-points li { margin: 0 0 8px; }
     h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; font-weight: 700; }
     h2 { margin: 0 0 16px; font-size: 20px; line-height: 1.3; font-weight: 600; }
     p { margin: 0 0 16px; max-width: 68ch; }
@@ -69,13 +75,20 @@ function sharedCss(): string {
     .password-row { display: flex; gap: 8px; align-items: center; max-width: 360px; }
     .password-row input { flex: 1; }
     .note { border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+  `;
+}
+
+function mobileCss(): string {
+  return `
     @media (max-width: 800px) {
-      .shell { grid-template-columns: 1fr; }
+      .shell { grid-template-columns: minmax(0, 1fr); }
       .rail { flex-direction: row; flex-wrap: wrap; align-items: center; }
       nav { flex-direction: row; flex-wrap: wrap; }
-      .main { padding: 24px 16px 80px; }
+      .main { padding: 24px 16px 80px; width: 100%; }
       .cards { grid-template-columns: 1fr; }
       .topbar { flex-wrap: wrap; }
+      th, td { padding: 10px 12px; }
+      td.num, th.num, td:first-child { white-space: nowrap; }
     }
   `;
 }
@@ -197,7 +210,7 @@ function themeFor(institution: Institution): PortalTheme {
       mark: COPPERVALE_MARK,
       css: coppervaleCss(),
       tagline: "Valley member banking",
-      loginHint: "Use the member number from your Coppervale welcome packet.",
+      loginHint: "Sign in with the username and password for this Coppervale account.",
       layout: "top",
     };
   }
@@ -206,7 +219,7 @@ function themeFor(institution: Institution): PortalTheme {
       mark: WISPWELL_MARK,
       css: wispwellCss(),
       tagline: "Personal banking",
-      loginHint: "Use the customer number from your Wispwell welcome letter.",
+      loginHint: "Sign in with the username and password for this Wispwell account.",
       layout: "rail",
     };
   }
@@ -214,7 +227,7 @@ function themeFor(institution: Institution): PortalTheme {
     mark: HEARTHWELL_MARK,
     css: hearthwellCss(),
     tagline: "Member banking",
-    loginHint: "Use the member number from your Hearthwell welcome packet.",
+    loginHint: "Sign in with the username and password for this Hearthwell account.",
     layout: "rail",
   };
 }
@@ -228,7 +241,7 @@ function head(title: string, institution: Institution, theme: PortalTheme): stri
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>${sharedCss()}${theme.css}</style>
+  <style>${sharedCss()}${theme.css}${mobileCss()}</style>
 </head>`;
 }
 
@@ -254,14 +267,16 @@ function layout(
   const theme = themeFor(institution);
   const nav = `<nav>
         <a href="/accounts" ${current === "accounts" ? 'aria-current="page"' : ""}>Accounts</a>
-        <a href="/transfer" ${current === "transfer" ? 'aria-current="page"' : ""}>Move money</a>
+        <a href="/activity" ${current === "activity" ? 'aria-current="page"' : ""}>Activity</a>
+        <a href="/transfer" ${current === "transfer" ? 'aria-current="page"' : ""}>Transfers</a>
       </nav>`;
   const brand = `<a class="brand" href="/accounts">${theme.mark}<span><strong>${escapeHtml(institution.name)}</strong><span>${escapeHtml(theme.tagline)}</span></span></a>`;
   const signOut = `<form method="post" action="/logout"><button class="btn btn-quiet" type="submit">Sign out ${escapeHtml(memberName)}</button></form>`;
+  const footer = `<footer class="site-footer muted">${escapeHtml(institution.name)} is a fictional institution. Transfers stay inside this session and move no real money.</footer>`;
   const chrome =
     theme.layout === "top"
-      ? `<header class="topbar">${brand}${nav}${signOut}</header><main class="main">${body}</main>`
-      : `${institution.id === "wispwell" ? '<div class="gold-rule"></div>' : ""}<div class="shell"><aside class="rail">${brand}${nav}${signOut}</aside><main class="main">${body}</main></div>`;
+      ? `<header class="topbar">${brand}${nav}${signOut}</header><main class="main">${body}${footer}</main>`
+      : `${institution.id === "wispwell" ? '<div class="gold-rule"></div>' : ""}<div class="shell"><aside class="rail">${brand}${nav}${signOut}</aside><main class="main">${body}${footer}</main></div>`;
   return `<!doctype html>
 <html lang="en">
 ${head(title, institution, theme)}
@@ -271,7 +286,7 @@ ${head(title, institution, theme)}
 </html>`;
 }
 
-export function portalLoginHtml(institution: Institution = HEARTHWELL, error?: string): string {
+export function portalLoginHtml(institution: Institution = HEARTHWELL, error?: string, username = ""): string {
   const theme = themeFor(institution);
   const signInLabel = institution.kind === "bank" ? "Customer sign in" : "Member sign in";
   return `<!doctype html>
@@ -283,7 +298,12 @@ ${head("Sign in", institution, theme)}
       <div class="login-brand">${theme.mark}<div><strong>${escapeHtml(institution.name)}</strong><div class="muted">${escapeHtml(signInLabel)}</div></div></div>
       <h1>Welcome back</h1>
       <p class="muted">${escapeHtml(theme.loginHint)}</p>
-      <label><span>${escapeHtml(institution.idLabel)}</span><input name="memberNumber" autocomplete="username" required></label>
+      <ul class="login-points muted">
+        <li>Review checking and savings balances</li>
+        <li>Open recent account activity</li>
+        <li>Move money between your accounts</li>
+      </ul>
+      <label><span>Username</span><input name="username" autocomplete="username" value="${escapeHtml(username)}" required></label>
       <label><span>Password</span>
         <span class="password-row">
           <input id="password" name="password" type="password" autocomplete="current-password" required>
@@ -329,6 +349,44 @@ export function portalAccountsHtml(institution: Institution, ledger: BaitLedger)
   );
 }
 
+export function portalActivityHtml(institution: Institution, ledger: BaitLedger): string {
+  const rows = ledger.transactions
+    .slice()
+    .reverse()
+    .map((tx) => {
+      const account = ledger.accounts.find((item) => item.accountId === tx.accountId);
+      const amountClass = tx.amountCents > 0 ? "amount-pos" : "amount-neg";
+      const chip =
+        tx.amountCents === 0
+          ? `<span class="chip chip-warn">Hold · no funds moved</span>`
+          : tx.amountCents > 0
+            ? `<span class="chip chip-ok">Posted credit</span>`
+            : `<span class="chip chip-ok">Posted debit</span>`;
+      return `<tr>
+        <td>${escapeHtml(formatDate(tx.postedAt))}</td>
+        <td>${escapeHtml(account?.nickname ?? tx.accountId)}</td>
+        <td>${escapeHtml(tx.description)}<div class="muted">${chip}</div></td>
+        <td class="num ${amountClass}">${escapeHtml(formatUsd(tx.amountCents))}</td>
+        <td class="num">${escapeHtml(formatUsd(tx.balanceAfterCents))}</td>
+      </tr>`;
+    })
+    .join("");
+  const empty = `<tr><td colspan="5">No activity on these accounts yet.</td></tr>`;
+  return layout(
+    institution,
+    "Activity",
+    "activity",
+    ledger.member.displayName,
+    `<p class="kicker">Signed in as ${escapeHtml(ledger.member.displayName)}</p>
+     <h1>Recent activity</h1>
+     <p class="muted">Posted items across every ${escapeHtml(institution.shortName)} account in this session.</p>
+     <div class="table-scroll"><table class="activity-table">
+       <thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
+       <tbody>${rows || empty}</tbody>
+     </table></div>`,
+  );
+}
+
 export function portalAccountHtml(
   institution: Institution,
   ledger: BaitLedger,
@@ -369,10 +427,10 @@ export function portalAccountHtml(
        <div class="meta">Updated from the session ledger</div>
      </article>
      <h2>Recent activity</h2>
-     <table>
+     <div class="table-scroll"><table class="activity-table">
        <thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
        <tbody>${rows || empty}</tbody>
-     </table>`,
+     </table></div>`,
   );
 }
 

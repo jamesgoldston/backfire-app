@@ -8,12 +8,11 @@ import {
   createInvite,
   createSession,
   ensureAdmin,
-  expectBlank404,
   jsonRequest,
   portalGet,
   revokeSession,
+  signInPortal,
   signup,
-  unlockPortal,
   uploadEvidence,
   workerFetch,
 } from "./helpers";
@@ -181,7 +180,7 @@ describe("Invite-only signup, caps, audit, and tenancy", () => {
     const owner = await signup("expiry-owner@example.com");
     const session = await createSession(owner.cookie);
     activeSessions.push({ cookie: owner.cookie, sessionId: session.sessionId });
-    const portalCookie = await unlockPortal(session.unlockToken);
+    const portalCookie = await signInPortal(session.bankUsername, session.bankPassword);
 
     const stub = env.BAIT_SESSION.getByName(session.sessionId);
     await runInDurableObject(stub, async (_instance, state) => {
@@ -190,8 +189,13 @@ describe("Invite-only signup, caps, audit, and tenancy", () => {
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
 
-    await expectBlank404(await portalGet("/accounts", portalCookie));
-    const mapped = await env.DIRECTORY.getByName("global").lookupHostname("hearthwellcu.com");
+    const expiredAccounts = await portalGet("/accounts", portalCookie);
+    expect(expiredAccounts.status).toBe(303);
+    expect(expiredAccounts.headers.get("location")).toBe("/");
+    const expiredLogin = await portalGet("/");
+    expect(expiredLogin.status).toBe(200);
+    expect(await expiredLogin.text()).toContain("Sign in");
+    const mapped = await env.DIRECTORY.getByName("global").lookupHostname("hearthwell.backfire.app");
     expect(mapped).toBeNull();
 
     const workspace = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${session.sessionId}`, {

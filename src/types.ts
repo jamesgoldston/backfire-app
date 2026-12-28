@@ -46,7 +46,7 @@ export type BaitSessionMeta = {
   status: SessionStatus;
   createdAt: number;
   expiresAt: number;
-  unlockConsumed: boolean;
+  bankUsername: string;
 };
 
 export type LedgerMember = {
@@ -78,7 +78,7 @@ export type BaitLedger = {
 
 export type TimelineKind =
   | "session_created"
-  | "unlock_used"
+  | "credentials_updated"
   | "portal_login"
   | "ledger_edit"
   | "persona_edit"
@@ -130,7 +130,6 @@ export type BaitDocumentItem = {
 export type EvidenceKind = "upload" | "portal_event";
 
 export type PortalEventKind =
-  | "unlock"
   | "login"
   | "login_failed"
   | "page_view"

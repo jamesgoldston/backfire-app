@@ -1,7 +1,7 @@
 import { requireUser } from "./auth";
 import { isLocalDashboardHost } from "./html";
 import { jsonError } from "./http";
-import { allBaitHostnames, getInstitution, listInstitutions } from "./institutions";
+import { allCurrentBaitHostnames, getInstitution, listInstitutions } from "./institutions";
 import type { AppEnv } from "./types";
 
 function localFlag(request: Request): boolean {
@@ -18,13 +18,13 @@ function selectedHostnames(request: Request): { hostnames: string[]; label: stri
   const institution = institutionId ? getInstitution(institutionId) : null;
   if (institution) {
     return {
-      hostnames: institution.hostnames,
+      hostnames: institution.currentHostnames,
       label: institution.name,
       marker: institution.id,
     };
   }
   return {
-    hostnames: allBaitHostnames(),
+    hostnames: allCurrentBaitHostnames(),
     label: listInstitutions()
       .map((item) => item.name)
       .join(", "),
@@ -75,7 +75,7 @@ foreach ($ip in $ips) {
 [void]$kept.Add($markerEnd)
 Set-Content -Path $hostsPath -Value $kept -Encoding ascii
 Write-Host "Bait hostnames now resolve on this machine only."
-Write-Host "Open the unlock URL from the Backfire dashboard next."
+Write-Host "Open the bank hostname from the Backfire dashboard, then sign in with the session username and password."
 `;
 }
 
@@ -132,7 +132,7 @@ fi
 
 cp "$tmpdir/next" "$HOSTS_FILE"
 echo "Bait hostnames now resolve on this machine only."
-echo "Open the unlock URL from the Backfire dashboard next."
+echo "Open the bank hostname from the Backfire dashboard, then sign in with the session username and password."
 `;
 }
 
@@ -172,7 +172,7 @@ export function hostsInstructions(local: boolean): {
   windows: string;
   unix: string;
 } {
-  const hostnames = allBaitHostnames();
+  const hostnames = allCurrentBaitHostnames();
   const target = local ? "127.0.0.1" : "the current backfire.app address";
   return {
     local,

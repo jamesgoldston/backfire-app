@@ -6,10 +6,9 @@ import {
   expectBlank404,
   jsonRequest,
   portalGet,
-  portalLogin,
   revokeSession,
+  signInPortal,
   signup,
-  unlockPortal,
   uploadEvidence,
   workerFetch,
 } from "./helpers";
@@ -159,13 +158,11 @@ describe("Evidence capture, portal log, and export", () => {
     expect(stolenExport.status).toBe(404);
   });
 
-  it("records portal unlock, login, page views, and failed transfers", async () => {
+  it("records portal login, page views, and failed transfers", async () => {
     const { user, session } = await startOwnedSession("evidence-portal@example.com");
-    const portalCookie = await unlockPortal(session.unlockToken);
-    const loginPage = await portalGet("/", portalCookie);
+    const loginPage = await portalGet("/");
     expect(loginPage.status).toBe(200);
-    const login = await portalLogin(portalCookie, "HW-10482");
-    expect(login.status).toBe(303);
+    const portalCookie = await signInPortal(session.bankUsername, session.bankPassword);
     const accounts = await portalGet("/accounts", portalCookie);
     expect(accounts.status).toBe(200);
     const transferPage = await portalGet("/transfer", portalCookie);
@@ -188,7 +185,6 @@ describe("Evidence capture, portal log, and export", () => {
 
     const workspace = await getWorkspace(user.cookie, session.sessionId);
     expect(workspace.portalEvents.map((event) => event.kind)).toEqual([
-      "unlock",
       "page_view",
       "login",
       "page_view",
@@ -249,7 +245,12 @@ describe("Evidence capture, portal log, and export", () => {
       error: "That file type is not allowed. Upload a PNG, JPEG, WebP, GIF, PDF, text, CSV, or JSON file.",
     });
 
-    await expectBlank404(await portalGet(`/api/sessions/${session.sessionId}/evidence`));
-    await expectBlank404(await portalGet(`/api/sessions/${session.sessionId}/export`));
+    const evidenceOnPortal = await portalGet(`/api/sessions/${session.sessionId}/evidence`);
+    expect(evidenceOnPortal.status).toBe(303);
+    expect(evidenceOnPortal.headers.get("location")).toBe("/");
+    expect(await evidenceOnPortal.text()).not.toContain("held-transfer");
+    const exportOnPortal = await portalGet(`/api/sessions/${session.sessionId}/export`);
+    expect(exportOnPortal.status).toBe(303);
+    expect(exportOnPortal.headers.get("location")).toBe("/");
   });
 });
