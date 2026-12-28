@@ -85,9 +85,15 @@ export function clearDashboardCookie(request: Request): string {
   });
 }
 
-export function setPortalCookie(request: Request, token: string, maxAgeSeconds: number): string {
+export function setPortalCookie(
+  request: Request,
+  token: string,
+  maxAgeSeconds: number,
+  domain?: string,
+): string {
   return serializeCookie(PORTAL_COOKIE, token, request, {
     maxAge: Math.max(0, maxAgeSeconds),
+    domain,
   });
 }
 

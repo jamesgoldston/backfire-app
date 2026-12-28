@@ -1,10 +1,8 @@
+import { allBaitHostnames } from "./institutions";
+
 const DASHBOARD_HOSTS = new Set(["backfire.app", "www.backfire.app", "localhost", "127.0.0.1"]);
 
-const PORTAL_HOSTS = new Set([
-  "hearthwellcu.com",
-  "www.hearthwellcu.com",
-  "online.hearthwellcu.com",
-]);
+const PORTAL_HOSTS = new Set(allBaitHostnames());
 
 export function requestHost(request: Request): string {
   return new URL(request.url).hostname.toLowerCase();
