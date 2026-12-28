@@ -1,7 +1,8 @@
 import { requireUser } from "./auth";
-import { json, jsonError, readJson, sameOrigin } from "./http";
+import { json, jsonError, readJson, readString, sameOrigin } from "./http";
 import { buildBaitDocumentPdf, documentFilename } from "./documents";
 import { getInstitution, HEARTHWELL } from "./institutions";
+import { generateSessionPersona } from "./persona-generate";
 import type {
   AppEnv,
   BaitDocumentItem,
@@ -71,6 +72,30 @@ export function isBaitDocumentKind(value: string): value is BaitDocumentKind {
   return DOCUMENT_KINDS.has(value as BaitDocumentKind);
 }
 
+export function parseCreatePersona(
+  body: Record<string, unknown>,
+  institutionId: string,
+): SessionPersona | string {
+  const generated = generateSessionPersona(institutionId);
+  const nested =
+    body.persona && typeof body.persona === "object" && !Array.isArray(body.persona)
+      ? (body.persona as Record<string, unknown>)
+      : body;
+  const displayName = typeof nested.displayName === "string" ? nested.displayName.trim() : "";
+  const address = typeof nested.address === "string" ? nested.address.trim() : "";
+  const occupation = typeof nested.occupation === "string" ? nested.occupation.trim() : "";
+  const memberNumber = typeof nested.memberNumber === "string" ? nested.memberNumber.trim() : "";
+  const phoneAlias = typeof nested.phoneAlias === "string" ? nested.phoneAlias.trim() : "";
+  const parsed = parsePersona({
+    displayName: displayName || generated.displayName,
+    address: address || generated.address,
+    occupation: occupation || generated.occupation,
+    memberNumber: memberNumber || generated.memberNumber,
+    phoneAlias: phoneAlias || generated.phoneAlias,
+  });
+  return parsed;
+}
+
 export function parsePersona(body: Record<string, unknown>): SessionPersona | string {
   const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
   const address = typeof body.address === "string" ? body.address.trim() : "";
@@ -123,6 +148,19 @@ function downloadHeaders(filename: string, byteSize: number): Headers {
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-robots-tag", "noindex");
   return headers;
+}
+
+export async function handleGeneratePersona(request: Request, env: AppEnv): Promise<Response> {
+  const authed = await requireUser(request, env);
+  if (authed instanceof Response) {
+    return authed;
+  }
+  const url = new URL(request.url);
+  const institutionId = url.searchParams.get("institutionId")?.trim() || "hearthwell";
+  if (!getInstitution(institutionId)) {
+    return jsonError("Unknown institution", 400);
+  }
+  return json({ persona: generateSessionPersona(institutionId) });
 }
 
 export async function handleUpdatePersona(

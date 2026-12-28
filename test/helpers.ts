@@ -180,6 +180,7 @@ export async function createSession(
     bankUsername: string;
     bankPassword: string;
     hostname: string;
+    persona?: { displayName: string; memberNumber: string };
   };
 }
 

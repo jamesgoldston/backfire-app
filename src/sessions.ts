@@ -11,7 +11,9 @@ import { requireUser } from "./auth";
 import { MAX_ACTIVE_SESSIONS_PER_USER } from "./caps";
 import { listSessionEvidence } from "./evidence";
 import { syncExpiredSession } from "./expiry";
-import { loadSessionPersonaKit } from "./persona";
+import { loadSessionPersonaKit, parseCreatePersona } from "./persona";
+import { assignOwnedNumber } from "./numbers";
+import { numberProviderStatus } from "./number-provider";
 import { BAIT_TOOL_CATALOG } from "./tools";
 import type {
   AppEnv,
@@ -209,12 +211,40 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     return jsonError("Password must be 10 to 64 characters", 400);
   }
 
+  const persona = parseCreatePersona(body, institution.id);
+  if (typeof persona === "string") {
+    return jsonError(persona, 400);
+  }
+
+  const useMachine = body.useMachine === true;
+  const requestedNumberId = readString(body, "numberId")?.trim() ?? "";
+  const generateNumber = body.generateNumber === true;
+  let phoneNumber: { numberId: string; e164: string; displayNumber: string } | undefined;
+  if (requestedNumberId || generateNumber) {
+    const assigned = await assignOwnedNumber({
+      env,
+      userId: authed.profile.userId,
+      numberId: requestedNumberId || undefined,
+      generate: generateNumber && !requestedNumberId,
+    });
+    if (typeof assigned === "string") {
+      return jsonError(assigned, assigned.includes("not assigned") ? 403 : 409);
+    }
+    phoneNumber = {
+      numberId: assigned.numberId,
+      e164: assigned.e164,
+      displayNumber: assigned.displayNumber,
+    };
+  }
+
   const sessionId = crypto.randomUUID();
   const createdAt = Date.now();
   const expiresAt = createdAt + SESSION_TTL_MS;
   const portalToken = randomToken();
   const portalTokenHash = await hashToken(portalToken);
   const bankPasswordHash = await hashPassword(bankPassword);
+  const ledger = seedInstitutionLedger(institution.id, createdAt);
+  ledger.member = { displayName: persona.displayName, memberNumber: persona.memberNumber };
 
   const meta = await baitSession(env, sessionId).create({
     sessionId,
@@ -227,7 +257,10 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     bankPasswordHash,
     createdAt,
     expiresAt,
-    ledger: seedInstitutionLedger(institution.id, createdAt),
+    ledger,
+    persona,
+    useMachine,
+    phoneNumber,
   });
 
   await userAccount(env, authed.profile.userId).addSession({
@@ -237,6 +270,9 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     createdAt,
     expiresAt,
   });
+  if (phoneNumber) {
+    await userAccount(env, authed.profile.userId).assignNumberToSession(phoneNumber.numberId, sessionId);
+  }
 
   await directory(env).registerHostnames(
     institution.hostnames.map((hostname) => ({
@@ -253,6 +289,10 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
       bankPassword,
       institutionName: institution.name,
       hostname: institution.primaryHostname,
+      persona,
+      useMachine,
+      phoneNumber: phoneNumber ?? null,
+      provider: numberProviderStatus(env),
     }),
     201,
   );
@@ -311,12 +351,14 @@ export async function handleGetSession(
   const ledger = owned.meta.status === "active" ? await sessionDo.getLedger() : null;
   const credentials = owned.meta.status === "active" ? await sessionDo.getBankCredentials() : null;
   const institution = getInstitution(owned.meta.institutionId);
-  const [notes, timeline, tools, captured, kit] = await Promise.all([
+  const [notes, timeline, tools, captured, kit, messages, phone] = await Promise.all([
     sessionDo.listNotes(),
     sessionDo.listTimeline(),
     sessionDo.listTools(),
     listSessionEvidence(env, sessionId),
     loadSessionPersonaKit(env, sessionId),
+    sessionDo.listSms(),
+    sessionDo.assignedPhone(),
   ]);
   return json({
     session: publicSession(owned.meta, {
@@ -334,6 +376,9 @@ export async function handleGetSession(
     tools,
     evidence: captured.evidence,
     portalEvents: captured.portalEvents,
+    phone,
+    messages,
+    provider: numberProviderStatus(env),
   });
 }
 
@@ -469,6 +514,7 @@ export async function handleRevokeSession(
   const meta = await baitSession(env, sessionId).revoke();
   await userAccount(env, authed.profile.userId).setSessionStatus(sessionId, "revoked");
   await directory(env).unregisterSessionHostnames(sessionId);
+  await userAccount(env, authed.profile.userId).releaseNumberFromSession(sessionId);
   return json({ session: meta ? publicSession(meta) : publicSession({ ...owned.meta, status: "revoked" }) });
 }
 
@@ -479,6 +525,7 @@ export async function revokeUserSessions(env: AppEnv, userId: string): Promise<v
       await baitSession(env, session.sessionId).revoke();
       await userAccount(env, userId).setSessionStatus(session.sessionId, "revoked");
       await directory(env).unregisterSessionHostnames(session.sessionId);
+      await userAccount(env, userId).releaseNumberFromSession(session.sessionId);
     }
   }
 }
