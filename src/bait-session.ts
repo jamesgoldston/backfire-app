@@ -217,6 +217,14 @@ export class BaitSession extends DurableObject<Env> {
   private expireIfNeeded(row: MetaRow): MetaRow {
     if (row.status === "active" && row.expires_at <= Date.now()) {
       this.ctx.storage.sql.exec("UPDATE meta SET status = 'expired' WHERE session_id = ?", row.session_id);
+      this.ctx.storage.sql.exec("UPDATE tools SET status = 'revoked'");
+      const expiredCount =
+        this.ctx.storage.sql
+          .exec<{ n: number }>("SELECT COUNT(*) AS n FROM timeline WHERE kind = 'session_expired'")
+          .toArray()[0]?.n ?? 0;
+      if (expiredCount === 0) {
+        this.appendTimeline("session_expired", "Session expired");
+      }
       return { ...row, status: "expired" };
     }
     return row;
@@ -286,7 +294,7 @@ export class BaitSession extends DurableObject<Env> {
       this.attachInstitutionTool(
         row.institution_id,
         row.hostname,
-        row.status === "revoked" ? "revoked" : "attached",
+        row.status === "revoked" || row.status === "expired" ? "revoked" : "attached",
       );
     }
     const createdCount =
@@ -304,6 +312,9 @@ export class BaitSession extends DurableObject<Env> {
       if (revokedCount === 0) {
         this.appendTimeline("session_revoked", "Session revoked");
       }
+      this.ctx.storage.sql.exec("UPDATE tools SET status = 'revoked'");
+    }
+    if (row.status === "expired") {
       this.ctx.storage.sql.exec("UPDATE tools SET status = 'revoked'");
     }
   }
@@ -367,6 +378,7 @@ export class BaitSession extends DurableObject<Env> {
       this.attachBaitSiteTools(input.institutionId, input.mailHostname, input.helpHostname, "attached");
     }
     this.appendTimeline("session_created", "Session created", input.createdAt);
+    await this.ctx.storage.setAlarm(input.expiresAt);
     return {
       sessionId: input.sessionId,
       userId: input.userId,
@@ -482,7 +494,21 @@ export class BaitSession extends DurableObject<Env> {
     if (!alreadyRevoked) {
       this.appendTimeline("session_revoked", "Session revoked");
     }
+    await this.ctx.storage.deleteAlarm();
     return mapMeta({ ...row, status: "revoked" });
+  }
+
+  async alarm(): Promise<void> {
+    const row = this.readMetaRow();
+    if (!row) {
+      return;
+    }
+    const current = this.expireIfNeeded(row);
+    if (current.status !== "expired") {
+      return;
+    }
+    await this.env.DIRECTORY.getByName("global").unregisterSessionHostnames(current.session_id);
+    await this.env.USER_ACCOUNT.getByName(current.user_id).setSessionStatus(current.session_id, "expired");
   }
 
   async remintUnlockToken(unlockTokenHash: string): Promise<BaitSessionMeta | null> {

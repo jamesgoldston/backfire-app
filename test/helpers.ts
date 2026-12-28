@@ -1,4 +1,5 @@
 import { exports } from "cloudflare:workers";
+import { DESIGNATED_ADMIN_EMAIL } from "../src/auth";
 
 export const DASHBOARD_ORIGIN = "https://backfire.app";
 export const PORTAL_ORIGIN = "https://hearthwellcu.com";
@@ -60,11 +61,80 @@ export async function jsonRequest(
   });
 }
 
-export async function signup(email: string, ip = nextIp()): Promise<{ cookie: string; userId: string }> {
+async function login(email: string, password = TEST_PASSWORD, ip = nextIp()): Promise<Response> {
+  return jsonRequest(`${DASHBOARD_ORIGIN}/api/login`, {
+    method: "POST",
+    ip,
+    body: { email, password },
+  });
+}
+
+export async function ensureAdmin(): Promise<{ cookie: string; userId: string }> {
+  const existing = await login(DESIGNATED_ADMIN_EMAIL);
+  if (existing.status === 200) {
+    const data = (await existing.json()) as { user: { userId: string } };
+    const token = cookieValue(existing, "bf_session");
+    if (!token) {
+      throw new Error("admin login did not set a dashboard cookie");
+    }
+    return { cookie: `bf_session=${token}`, userId: data.user.userId };
+  }
+
+  const created = await jsonRequest(`${DASHBOARD_ORIGIN}/api/signup`, {
+    method: "POST",
+    body: { email: DESIGNATED_ADMIN_EMAIL, password: TEST_PASSWORD },
+  });
+  if (created.status === 200) {
+    const data = (await created.json()) as { user: { userId: string } };
+    const token = cookieValue(created, "bf_session");
+    if (!token) {
+      throw new Error("admin signup did not set a dashboard cookie");
+    }
+    return { cookie: `bf_session=${token}`, userId: data.user.userId };
+  }
+
+  const retry = await login(DESIGNATED_ADMIN_EMAIL);
+  if (retry.status !== 200) {
+    throw new Error(`admin login failed: ${retry.status} ${await retry.text()}`);
+  }
+  const data = (await retry.json()) as { user: { userId: string } };
+  const token = cookieValue(retry, "bf_session");
+  if (!token) {
+    throw new Error("admin login did not set a dashboard cookie");
+  }
+  return { cookie: `bf_session=${token}`, userId: data.user.userId };
+}
+
+export async function createInvite(adminCookie?: string): Promise<{ inviteId: string; code: string }> {
+  const admin = adminCookie ? { cookie: adminCookie } : await ensureAdmin();
+  const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/admin/invites`, {
+    method: "POST",
+    cookie: admin.cookie,
+    body: {},
+  });
+  if (response.status !== 201) {
+    throw new Error(`create invite failed: ${response.status} ${await response.text()}`);
+  }
+  const data = (await response.json()) as { invite: { inviteId: string; code: string } };
+  return { inviteId: data.invite.inviteId, code: data.invite.code };
+}
+
+export async function signup(
+  email: string,
+  ip = nextIp(),
+  inviteCode?: string,
+): Promise<{ cookie: string; userId: string }> {
+  const body: { email: string; password: string; inviteCode?: string } = {
+    email,
+    password: TEST_PASSWORD,
+  };
+  if (email.trim().toLowerCase() !== DESIGNATED_ADMIN_EMAIL) {
+    body.inviteCode = inviteCode ?? (await createInvite()).code;
+  }
   const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/signup`, {
     method: "POST",
     ip,
-    body: { email, password: TEST_PASSWORD },
+    body,
   });
   if (response.status !== 200) {
     throw new Error(`signup failed: ${response.status} ${await response.text()}`);

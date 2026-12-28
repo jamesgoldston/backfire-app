@@ -58,6 +58,7 @@ export function dashboardHtml(): string {
     input[type="file"] { height: auto; padding: 8px 12px; }
     textarea { min-height: 96px; padding: 12px; resize: vertical; }
     input:focus, select:focus, textarea:focus, button:focus, a:focus { outline: 3px solid rgba(194, 65, 12, 0.28); outline-offset: 2px; }
+    input[aria-invalid="true"] { border-color: var(--err); }
     .password-row { display: flex; gap: 8px; align-items: center; }
     .password-row input { flex: 1; }
     .btn {
@@ -77,7 +78,9 @@ export function dashboardHtml(): string {
     .table-scroll { width: 100%; overflow-x: auto; }
     th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
     .user-table { min-width: 720px; }
-    .user-table td.num, .user-table th.num, .user-table .row-actions, .user-table .btn { white-space: nowrap; }
+    .user-table td.num, .user-table th.num, .user-table .btn { white-space: nowrap; }
+    .cell-label { display: none; }
+    .invite-code { font-size: 16px; font-weight: 600; color: var(--ink); word-break: break-all; }
     th { color: var(--muted); font-size: 13px; font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
@@ -110,8 +113,7 @@ export function dashboardHtml(): string {
     .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
     .account-row { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 8px; margin-bottom: 8px; }
     .confirm { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
-    td.row-actions { text-align: right; }
-    .row-actions { display: flex; justify-content: flex-end; }
+    td.row-actions { text-align: right; vertical-align: middle; }
     .note { padding: 12px 0; border-bottom: 1px solid var(--line); }
     .note:last-child { border-bottom: 0; padding-bottom: 0; }
     .timeline { list-style: none; margin: 0; padding: 0; }
@@ -124,6 +126,14 @@ export function dashboardHtml(): string {
       .field-short { max-width: none; }
       .evidence-table .col-type, .evidence-table .col-size, .evidence-table .col-added { display: none; }
       .evidence-table .file-when { display: inline; }
+      .user-table, .user-table tbody, .user-table tr, .user-table td { display: block; width: 100%; }
+      .user-table { min-width: 0; }
+      .user-table thead { display: none; }
+      .user-table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+      .user-table td { border: 0; padding: 4px 0; text-align: left; white-space: normal; }
+      .user-table td.num, .user-table td.row-actions { text-align: left; }
+      .user-table .btn { white-space: normal; }
+      .user-table .cell-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
       .doc-table td.file, .doc-table th.file { min-width: 0; }
       .doc-table .col-mark { display: none; }
       .doc-table .file-mark { display: inline; }
@@ -157,7 +167,14 @@ export function dashboardHtml(): string {
       confirmRevoke: false,
       adminUsers: [],
       adminError: "",
-      confirmDisable: null
+      confirmDisable: null,
+      confirmDisableTrigger: null,
+      caps: null,
+      adminInvites: [],
+      adminAudit: [],
+      createdInvite: "",
+      inviteError: "",
+      auditError: ""
     };
 
     function escapeHtml(value) {
@@ -194,11 +211,13 @@ export function dashboardHtml(): string {
         who.textContent = "Signed out";
         return;
       }
-      who.innerHTML = escapeHtml(state.user.email) + ' · <button class="btn btn-secondary" id="logout" type="button">Sign out</button>';
+      who.innerHTML = '<span>' + escapeHtml(state.user.email) + '</span> <button class="btn btn-secondary" id="logout" type="button">Sign out</button>';
       document.getElementById("logout").onclick = async function () {
         await api("/api/logout", { method: "POST", body: "{}" });
         state.user = null; state.current = null; state.ledger = null;
         state.adminUsers = []; state.adminError = ""; state.confirmDisable = null;
+        state.caps = null; state.adminInvites = []; state.adminAudit = [];
+        state.createdInvite = ""; state.inviteError = ""; state.auditError = "";
         renderAuth();
       };
     }
@@ -215,7 +234,7 @@ export function dashboardHtml(): string {
     function renderAuth(mode) {
       setWho();
       const signup = mode === "signup";
-      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">Open the operator console, start a bait session, and keep private notes on the machine you control.</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label><label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. They open only with a one-time unlock link.</p><p class="muted">Portals and bait sites use original fictional designs. They are not copies of a real bank, credit union, or mailbox.</p></section></div>';
+      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. They open only with a one-time unlock link.</p><p class="muted">Portals and bait sites use original fictional designs. They are not copies of a real bank, credit union, or mailbox.</p></section></div>';
       const password = document.getElementById("password");
       const hint = document.getElementById("pw-hint");
       password.addEventListener("input", function () {
@@ -235,9 +254,30 @@ export function dashboardHtml(): string {
         const email = String(form.get("email") || "").trim();
         const value = String(form.get("password") || "");
         const error = document.getElementById("auth-error");
+        const inviteError = document.getElementById("invite-error");
+        const inviteField = document.querySelector('input[name="inviteCode"]');
+        const inviteCode = String(form.get("inviteCode") || "").trim();
+        error.hidden = true;
+        error.textContent = "";
+        if (inviteError) {
+          inviteError.hidden = true;
+          inviteError.textContent = "";
+        }
+        if (inviteField) inviteField.removeAttribute("aria-invalid");
         if (!email) {
           error.hidden = false;
           error.textContent = "Enter an email address.";
+          return;
+        }
+        if (signup && email.toLowerCase() !== "james@goldston.net" && !inviteCode) {
+          if (inviteError) {
+            inviteError.hidden = false;
+            inviteError.textContent = "Enter the invite code from the platform admin.";
+          }
+          if (inviteField) {
+            inviteField.setAttribute("aria-invalid", "true");
+            inviteField.focus();
+          }
           return;
         }
         if (!value) {
@@ -252,11 +292,19 @@ export function dashboardHtml(): string {
         }
         const result = await api(signup ? "/api/signup" : "/api/login", {
           method: "POST",
-          body: JSON.stringify({ email: form.get("email"), password: value })
+          body: JSON.stringify({ email: form.get("email"), password: value, inviteCode: inviteCode })
         });
         if (!result.response.ok) {
-          error.hidden = false;
-          error.textContent = result.data.error || "Could not complete that request.";
+          const message = result.data.error || "Could not complete that request.";
+          if (inviteField && /invite/i.test(message) && inviteError) {
+            inviteError.hidden = false;
+            inviteError.textContent = message;
+            inviteField.setAttribute("aria-invalid", "true");
+            inviteField.focus();
+          } else {
+            error.hidden = false;
+            error.textContent = message;
+          }
           return;
         }
         state.user = result.data.user;
@@ -266,25 +314,30 @@ export function dashboardHtml(): string {
 
     async function loadHome() {
       setWho();
-      const [sessions, institutions, tools] = await Promise.all([
+      const [sessions, institutions, tools, me] = await Promise.all([
         api("/api/sessions"),
         api("/api/institutions"),
-        api("/api/tools")
+        api("/api/tools"),
+        api("/api/me")
       ]);
-      if (sessions.response.status === 401 || institutions.response.status === 401 || tools.response.status === 401) {
+      if (sessions.response.status === 401 || institutions.response.status === 401 || tools.response.status === 401 || me.response.status === 401) {
         state.user = null;
         renderAuth();
         return;
       }
-      if (!sessions.response.ok || !institutions.response.ok || !tools.response.ok) {
-        renderError("Could not load the console", sessions.data.error || institutions.data.error || tools.data.error || "The session list did not load.", loadHome);
+      if (!sessions.response.ok || !institutions.response.ok || !tools.response.ok || !me.response.ok) {
+        renderError("Could not load the console", sessions.data.error || institutions.data.error || tools.data.error || me.data.error || "The session list did not load.", loadHome);
         return;
       }
       state.sessions = sessions.data.sessions || [];
       state.institutions = institutions.data.institutions || [];
       state.tools = tools.data.tools || [];
+      state.caps = me.data.caps || null;
+      if (me.data.user) state.user = me.data.user;
       state.adminError = "";
       state.confirmDisable = null;
+      state.inviteError = "";
+      state.auditError = "";
       if (state.user && state.user.role === "admin") {
         const users = await api("/api/admin/users");
         if (users.response.status === 401) {
@@ -300,12 +353,29 @@ export function dashboardHtml(): string {
           state.adminUsers = await Promise.all(listed.map(async function (user) {
             const detail = await api("/api/admin/users/" + encodeURIComponent(user.userId));
             return Object.assign({}, user, {
-              sessions: detail.response.ok && detail.data.sessions ? detail.data.sessions : []
+              sessions: detail.response.ok && detail.data.sessions ? detail.data.sessions : [],
+              usage: detail.response.ok && detail.data.usage ? detail.data.usage : null
             });
           }));
         }
+        const invites = await api("/api/admin/invites");
+        if (!invites.response.ok) {
+          state.adminInvites = [];
+          state.inviteError = invites.data.error || "Could not load invite codes.";
+        } else {
+          state.adminInvites = invites.data.invites || [];
+        }
+        const audit = await api("/api/admin/audit");
+        if (!audit.response.ok) {
+          state.adminAudit = [];
+          state.auditError = audit.data.error || "Could not load the audit log.";
+        } else {
+          state.adminAudit = audit.data.events || [];
+        }
       } else {
         state.adminUsers = [];
+        state.adminInvites = [];
+        state.adminAudit = [];
       }
       renderHome();
     }
@@ -326,11 +396,16 @@ export function dashboardHtml(): string {
       if (user.role === "admin") return '<span class="chip chip-warn">Admin</span>';
       return '<span class="chip chip-ok">Active member</span>';
     }
+    function inviteChip(invite) {
+      if (invite.status === "unused") return '<span class="chip chip-ok">Unused</span>';
+      if (invite.status === "used") return '<span class="chip chip-muted">Used</span>';
+      return '<span class="chip chip-err">Revoked</span>';
+    }
 
     function adminUsersSection() {
       if (!state.user || state.user.role !== "admin") return "";
       const confirm = state.confirmDisable
-        ? '<div id="disable-confirm"><p>Disable ' + escapeHtml(state.confirmDisable.email) + '? The member will not be able to sign in, and active bait sessions will be revoked.</p><div class="confirm"><button class="btn btn-secondary" id="cancel-disable" type="button">Cancel</button><button class="btn btn-danger" id="confirm-disable" type="button">Disable account</button></div></div>'
+        ? '<div id="disable-confirm" tabindex="-1"><p>Disable ' + escapeHtml(state.confirmDisable.email) + '? The member will not be able to sign in, and active bait sessions will be revoked.</p><div class="confirm"><button class="btn btn-secondary" id="cancel-disable" type="button">Cancel</button><button class="btn btn-danger" id="confirm-disable" type="button">Disable account</button></div></div>'
         : "";
       if (state.adminError) {
         return '<section class="card" id="user-management"><h2>User management</h2><p class="error">' + escapeHtml(state.adminError) + '</p><p class="muted">Refresh the console and try again.</p><button class="btn btn-secondary" id="retry-users" type="button">Reload accounts</button></section>';
@@ -345,22 +420,74 @@ export function dashboardHtml(): string {
               return escapeHtml(session.sessionId.slice(0, 8) + " · " + session.institutionId + " · " + session.status);
             }).join("<br>")
           : "None";
+        const usageText = user.usage
+          ? '<div class="muted">' + escapeHtml(String(user.usage.activeSessions) + " active · " + formatBytes(user.usage.storageBytes)) + "</div>"
+          : "";
         let action = '<span class="muted">Current account</span>';
         if (user.userId !== state.user.userId) {
           action = user.status === "disabled"
             ? '<button class="btn btn-secondary" data-enable="' + escapeHtml(user.userId) + '">Enable account</button>'
-            : '<button class="btn btn-danger" data-disable="' + escapeHtml(user.userId) + '" data-email="' + escapeHtml(user.email) + '">Disable account</button>';
+            : '<button class="btn btn-quiet" data-disable="' + escapeHtml(user.userId) + '" data-email="' + escapeHtml(user.email) + '">Disable account</button>';
         }
-        return '<tr><td>' + escapeHtml(user.email) + '<div class="muted">' + escapeHtml(user.role === "admin" ? "Admin" : "Member") + '</div></td><td>' + userChip(user) + '</td><td>' + sessionText + '</td><td class="num">' + escapeHtml(new Date(user.createdAt).toLocaleDateString()) + '</td><td class="row-actions">' + action + '</td></tr>';
+        return '<tr><td><span class="cell-label">User</span>' + escapeHtml(user.email) + '<div class="muted">' + escapeHtml(user.role === "admin" ? "Admin" : "Member") + '</div></td><td><span class="cell-label">Status</span>' + userChip(user) + '</td><td><span class="cell-label">Bait sessions</span>' + sessionText + usageText + '</td><td class="num col-created"><span class="cell-label">Created</span>' + escapeHtml(new Date(user.createdAt).toLocaleDateString()) + '</td><td class="row-actions">' + action + '</td></tr>';
       }).join("");
-      return '<section class="card" id="user-management"><h2>User management</h2><p class="muted">Disable a member to stop new sign-ins and revoke their bait sessions. You cannot disable your own account.</p>' + confirm + '<div class="table-scroll"><table class="user-table"><thead><tr><th>User</th><th>Status</th><th>Bait sessions</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+      return '<section class="card" id="user-management"><h2>User management</h2><p class="muted">Disable a member to stop new sign-ins and revoke their bait sessions. You cannot disable your own account. Session lists show metadata only, not notes or evidence files.</p>' + confirm + '<div class="table-scroll"><table class="user-table"><thead><tr><th>User</th><th>Status</th><th>Bait sessions</th><th class="num col-created">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+    }
+
+    function adminInvitesSection() {
+      if (!state.user || state.user.role !== "admin") return "";
+      const created = state.createdInvite
+        ? '<p class="ok">Copy this invite code now. It will not be shown again.</p><p class="invite-code" id="fresh-invite">' + escapeHtml(state.createdInvite) + '</p><p><button class="btn btn-secondary" id="copy-invite" type="button">Copy invite code</button></p>'
+        : "";
+      const error = state.inviteError ? '<p class="error">' + escapeHtml(state.inviteError) + "</p>" : "";
+      const rows = state.adminInvites.map(function (invite) {
+        const action = invite.status === "unused"
+          ? '<button class="btn btn-quiet" data-revoke-invite="' + escapeHtml(invite.inviteId) + '">Revoke code</button>'
+          : '<span class="muted">—</span>';
+        return '<tr><td><span class="cell-label">Code</span>' + escapeHtml(invite.codePrefix) + '…<div class="muted">' + escapeHtml(invite.note || "No note") + '</div></td><td><span class="cell-label">Status</span>' + inviteChip(invite) + '</td><td><span class="cell-label">Used by</span>' + escapeHtml(invite.usedByEmail || "—") + '</td><td class="num col-created"><span class="cell-label">Created</span>' + escapeHtml(formatWhen(invite.createdAt)) + '</td><td class="row-actions">' + action + "</td></tr>";
+      }).join("");
+      const empty = '<p>No invite codes yet.</p><p class="muted">Create a code, then share it with the person who should sign up.</p>';
+      return '<section class="card" id="invite-codes"><div class="row"><h2 class="grow">Invite codes</h2><button class="btn btn-secondary" id="create-invite" type="button">Create invite code</button></div><p class="muted">Signup stays closed unless the new account has an unused invite code. The designated admin can still create that one account without a code.</p>' + created + error + (state.adminInvites.length ? '<div class="table-scroll"><table class="user-table"><thead><tr><th>Code</th><th>Status</th><th>Used by</th><th class="num col-created">Created</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : empty) + "</section>";
+    }
+
+    function adminAuditSection() {
+      if (!state.user || state.user.role !== "admin") return "";
+      if (state.auditError) {
+        return '<section class="card" id="audit-log"><h2>Audit log</h2><p class="error">' + escapeHtml(state.auditError) + '</p><p class="muted">Reload the console and try again.</p></section>';
+      }
+      if (!state.adminAudit.length) {
+        return '<section class="card" id="audit-log"><h2>Audit log</h2><p>No admin actions recorded yet.</p><p class="muted">Disabling an account or creating an invite code will appear here.</p></section>';
+      }
+      const rows = state.adminAudit.map(function (event) {
+        return '<tr><td><span class="cell-label">When</span>' + escapeHtml(formatWhen(event.createdAt)) + '</td><td><span class="cell-label">Admin</span>' + escapeHtml(event.actorEmail) + '</td><td><span class="cell-label">Action</span>' + escapeHtml(event.action.replaceAll("_", " ")) + '<div class="muted">' + escapeHtml(event.detail) + '</div></td><td><span class="cell-label">Target</span>' + escapeHtml(event.target) + "</td></tr>";
+      }).join("");
+      return '<section class="card" id="audit-log"><h2>Audit log</h2><p class="muted">Admin actions stay in this log. Notes, portal cookies, and evidence files are not included.</p><div class="table-scroll"><table class="user-table"><thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Target</th></tr></thead><tbody>' + rows + "</tbody></table></div></section>";
     }
 
     function bindAdminUsers() {
       const retry = document.getElementById("retry-users");
       if (retry) retry.onclick = loadHome;
+      const confirmBox = document.getElementById("disable-confirm");
+      if (confirmBox) {
+        confirmBox.focus();
+        confirmBox.onkeydown = function (event) {
+          if (event.key === "Escape") {
+            const trigger = state.confirmDisableTrigger;
+            state.confirmDisable = null;
+            renderHome();
+            const restore = trigger ? document.querySelector('[data-disable="' + trigger + '"]') : null;
+            if (restore) restore.focus();
+          }
+        };
+      }
       const cancel = document.getElementById("cancel-disable");
-      if (cancel) cancel.onclick = function () { state.confirmDisable = null; renderHome(); };
+      if (cancel) cancel.onclick = function () {
+        const trigger = state.confirmDisableTrigger;
+        state.confirmDisable = null;
+        renderHome();
+        const restore = trigger ? document.querySelector('[data-disable="' + trigger + '"]') : null;
+        if (restore) restore.focus();
+      };
       const confirm = document.getElementById("confirm-disable");
       if (confirm) confirm.onclick = async function () {
         if (!state.confirmDisable) return;
@@ -376,6 +503,7 @@ export function dashboardHtml(): string {
       app.querySelectorAll("[data-disable]").forEach(function (button) {
         button.onclick = function () {
           state.confirmDisable = { userId: button.getAttribute("data-disable"), email: button.getAttribute("data-email") || "this account" };
+          state.confirmDisableTrigger = button.getAttribute("data-disable");
           renderHome();
         };
       });
@@ -390,17 +518,52 @@ export function dashboardHtml(): string {
           await loadHome();
         };
       });
+      const copyInvite = document.getElementById("copy-invite");
+      if (copyInvite) copyInvite.onclick = async function () {
+        try {
+          await navigator.clipboard.writeText(state.createdInvite);
+          copyInvite.textContent = "Copied";
+        } catch (err) {
+          copyInvite.textContent = "Copy failed";
+        }
+      };
+      const createInvite = document.getElementById("create-invite");
+      if (createInvite) createInvite.onclick = async function () {
+        const result = await api("/api/admin/invites", { method: "POST", body: "{}" });
+        if (!result.response.ok) {
+          state.inviteError = result.data.error || "Could not create an invite code.";
+          renderHome();
+          return;
+        }
+        state.createdInvite = result.data.invite && result.data.invite.code ? result.data.invite.code : "";
+        await loadHome();
+      };
+      app.querySelectorAll("[data-revoke-invite]").forEach(function (button) {
+        button.onclick = async function () {
+          const result = await api("/api/admin/invites/" + encodeURIComponent(button.getAttribute("data-revoke-invite")) + "/revoke", { method: "POST", body: "{}" });
+          if (!result.response.ok) {
+            state.inviteError = result.data.error || "Could not revoke that invite code.";
+            renderHome();
+            return;
+          }
+          state.createdInvite = "";
+          await loadHome();
+        };
+      });
     }
 
     function renderHome() {
       const active = state.sessions.filter(function (s) { return s.status === "active"; }).length;
+      const maxActive = state.caps && state.caps.maxActiveSessions ? state.caps.maxActiveSessions : 3;
+      const atCap = active >= maxActive;
       const availableTools = state.tools.filter(function (tool) { return tool.availability === "available"; }).length;
       const rows = state.sessions.map(function (session) {
         return '<tr><td>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td>' + chip(session.status) + '</td><td class="num">' + escapeHtml(formatWhen(session.createdAt)) + '</td><td><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
       }).join("");
       const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep a persona kit, notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
-      const headerAction = state.sessions.length ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
-      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, bait sites, evidence capture, and persona kits are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section>' + adminUsersSection() + '</div>';
+      const headerAction = state.sessions.length && !atCap ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
+      const capNote = atCap ? '<p class="muted">You already have ' + maxActive + ' active bait sessions. Revoke one before starting another.</p>' : "";
+      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, bait sites, evidence capture, and persona kits are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section>' + adminUsersSection() + adminInvitesSection() + adminAuditSection() + '</div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
@@ -487,7 +650,7 @@ export function dashboardHtml(): string {
         return '<li><span class="muted">' + escapeHtml(formatWhen(event.createdAt)) + '</span><span>' + escapeHtml(event.summary) + '</span></li>';
       }).join("");
       const empty = '<p class="muted">No timeline events yet.</p>';
-      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, persona saved, evidence added, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
+      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, persona saved, evidence added, session expired, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
     }
 
     function formatBytes(value) {

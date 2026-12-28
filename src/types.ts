@@ -83,7 +83,31 @@ export type TimelineKind =
   | "ledger_edit"
   | "persona_edit"
   | "evidence_added"
+  | "session_expired"
   | "session_revoked";
+
+export type InviteStatus = "unused" | "used" | "revoked";
+
+export type InviteRecord = {
+  inviteId: string;
+  codePrefix: string;
+  status: InviteStatus;
+  createdAt: number;
+  createdBy: string;
+  usedAt: number | null;
+  usedByEmail: string | null;
+  note: string;
+};
+
+export type AuditEvent = {
+  eventId: string;
+  createdAt: number;
+  actorUserId: string;
+  actorEmail: string;
+  action: string;
+  target: string;
+  detail: string;
+};
 
 export type SessionPersona = {
   displayName: string;

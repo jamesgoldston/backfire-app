@@ -1,6 +1,10 @@
 import {
+  handleAdminCreateInvite,
   handleAdminGetUser,
+  handleAdminListAudit,
+  handleAdminListInvites,
   handleAdminListUsers,
+  handleAdminRevokeInvite,
   handleAdminSetUserStatus,
 } from "./admin";
 import { ensureDesignatedAdmin, handleLogin, handleLogout, handleMe, handleSignup } from "./auth";
@@ -39,6 +43,14 @@ function matchAdminUserPath(pathname: string): { userId: string; action: string 
     return null;
   }
   return { userId: decodeURIComponent(match[1] ?? ""), action: match[2] ?? null };
+}
+
+function matchAdminInvitePath(pathname: string): { inviteId: string } | null {
+  const match = pathname.match(/^\/api\/admin\/invites\/([^/]+)\/revoke$/);
+  if (!match) {
+    return null;
+  }
+  return { inviteId: decodeURIComponent(match[1] ?? "") };
 }
 
 function matchSessionPath(
@@ -154,6 +166,19 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
 
   if (pathname === "/api/admin/users" && request.method === "GET") {
     return handleAdminListUsers(request, env);
+  }
+  if (pathname === "/api/admin/invites" && request.method === "GET") {
+    return handleAdminListInvites(request, env);
+  }
+  if (pathname === "/api/admin/invites" && request.method === "POST") {
+    return handleAdminCreateInvite(request, env);
+  }
+  if (pathname === "/api/admin/audit" && request.method === "GET") {
+    return handleAdminListAudit(request, env);
+  }
+  const adminInvite = matchAdminInvitePath(pathname);
+  if (adminInvite && request.method === "POST") {
+    return handleAdminRevokeInvite(request, env, adminInvite.inviteId);
   }
   const adminUser = matchAdminUserPath(pathname);
   if (adminUser) {

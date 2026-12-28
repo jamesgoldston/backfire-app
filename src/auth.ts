@@ -1,3 +1,4 @@
+import { MAX_ACTIVE_SESSIONS_PER_USER, MAX_STORAGE_BYTES_PER_USER } from "./caps";
 import { hashPassword, hashToken, randomToken, verifyPassword } from "./crypto";
 import {
   clearDashboardCookie,
@@ -112,6 +113,7 @@ export async function handleSignup(request: Request, env: AppEnv): Promise<Respo
   }
   const email = normalizeEmail(readString(body, "email") ?? "");
   const password = readString(body, "password") ?? "";
+  const inviteCode = (readString(body, "inviteCode") ?? "").trim();
   if (!email || !validPassword(password)) {
     return jsonError("Valid email and password of at least 10 characters are required", 400);
   }
@@ -123,6 +125,20 @@ export async function handleSignup(request: Request, env: AppEnv): Promise<Respo
   );
   if (!allowed) {
     return jsonError("Too many requests", 429);
+  }
+
+  if (await directory(env).lookupUserByEmail(email)) {
+    return jsonError("Email is already registered", 409);
+  }
+
+  if (email !== DESIGNATED_ADMIN_EMAIL) {
+    if (!inviteCode) {
+      return jsonError("A valid invite code is required", 400);
+    }
+    const consumed = await directory(env).consumeInvite(await hashToken(inviteCode), email);
+    if (!consumed.ok) {
+      return jsonError("That invite code is not valid", 400);
+    }
   }
 
   const userId = crypto.randomUUID();
@@ -204,5 +220,18 @@ export async function handleMe(request: Request, env: AppEnv): Promise<Response>
   if (authed instanceof Response) {
     return authed;
   }
-  return json({ user: publicUser(authed.profile) });
+  const account = userAccount(env, authed.profile.userId);
+  const [activeSessions, storageBytes] = await Promise.all([
+    account.countActiveSessions(),
+    account.getStorageBytes(),
+  ]);
+  return json({
+    user: publicUser(authed.profile),
+    caps: {
+      activeSessions,
+      maxActiveSessions: MAX_ACTIVE_SESSIONS_PER_USER,
+      storageBytes,
+      maxStorageBytes: MAX_STORAGE_BYTES_PER_USER,
+    },
+  });
 }

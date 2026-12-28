@@ -1,6 +1,7 @@
 import { hashToken, randomToken } from "./crypto";
 import { readPortalCookie, setPortalCookie } from "./cookies";
 import { recordPortalEvent } from "./evidence";
+import { syncExpiredSession } from "./expiry";
 import { htmlResponse, readForm } from "./html";
 import { requestHost } from "./hosts";
 import { blankNotFound, clientIp } from "./http";
@@ -52,6 +53,9 @@ async function activeHostnameSession(env: AppEnv, host: string) {
     return null;
   }
   const meta = await baitSession(env, record.sessionId).getMeta();
+  if (meta) {
+    await syncExpiredSession(env, meta);
+  }
   if (!meta || meta.status !== "active") {
     return null;
   }
