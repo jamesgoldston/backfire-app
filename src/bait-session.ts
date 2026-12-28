@@ -93,6 +93,9 @@ export class BaitSession extends DurableObject<Env> {
           amount_cents INTEGER NOT NULL,
           balance_after_cents INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS portal_ui (
+          signed_in INTEGER NOT NULL DEFAULT 0
+        );
       `);
     });
   }
@@ -274,6 +277,96 @@ export class BaitSession extends DurableObject<Env> {
       return null;
     }
     this.ctx.storage.sql.exec("UPDATE meta SET status = 'revoked' WHERE session_id = ?", row.session_id);
+    this.ctx.storage.sql.exec("UPDATE portal_ui SET signed_in = 0");
     return mapMeta({ ...row, status: "revoked" });
+  }
+
+  async remintUnlockToken(unlockTokenHash: string): Promise<BaitSessionMeta | null> {
+    const row = this.readMetaRow();
+    if (!row) {
+      return null;
+    }
+    const current = this.expireIfNeeded(row);
+    if (current.status !== "active") {
+      return null;
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE meta SET unlock_token_hash = ?, unlock_consumed = 0 WHERE session_id = ?",
+      unlockTokenHash,
+      current.session_id,
+    );
+    return mapMeta({ ...current, unlock_consumed: 0 });
+  }
+
+  async updateLedger(ledger: BaitLedger): Promise<BaitLedger | null> {
+    const meta = await this.getMeta();
+    if (!meta || meta.status !== "active") {
+      return null;
+    }
+    this.ctx.storage.sql.exec("DELETE FROM member");
+    this.ctx.storage.sql.exec("DELETE FROM accounts");
+    this.ctx.storage.sql.exec("DELETE FROM transactions");
+    this.ctx.storage.sql.exec(
+      "INSERT INTO member (display_name, member_number) VALUES (?, ?)",
+      ledger.member.displayName,
+      ledger.member.memberNumber,
+    );
+    for (const account of ledger.accounts) {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO accounts (account_id, kind, nickname, balance_cents) VALUES (?, ?, ?, ?)",
+        account.accountId,
+        account.kind,
+        account.nickname,
+        account.balanceCents,
+      );
+    }
+    for (const tx of ledger.transactions) {
+      this.ctx.storage.sql.exec(
+        `INSERT INTO transactions (tx_id, account_id, posted_at, description, amount_cents, balance_after_cents)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        tx.txId,
+        tx.accountId,
+        tx.postedAt,
+        tx.description,
+        tx.amountCents,
+        tx.balanceAfterCents,
+      );
+    }
+    return this.getLedger();
+  }
+
+  async isPortalSignedIn(): Promise<boolean> {
+    const row = this.ctx.storage.sql
+      .exec<{ signed_in: number }>("SELECT signed_in FROM portal_ui LIMIT 1")
+      .toArray()[0];
+    return row?.signed_in === 1;
+  }
+
+  async setPortalSignedIn(signedIn: boolean): Promise<void> {
+    this.ctx.storage.sql.exec("DELETE FROM portal_ui");
+    this.ctx.storage.sql.exec("INSERT INTO portal_ui (signed_in) VALUES (?)", signedIn ? 1 : 0);
+  }
+
+  async recordFailedTransfer(accountId: string, description: string): Promise<BaitLedger | null> {
+    const ledger = await this.getLedger();
+    if (!ledger) {
+      return null;
+    }
+    const account = ledger.accounts.find((item) => item.accountId === accountId) ?? ledger.accounts[0];
+    if (!account) {
+      return ledger;
+    }
+    const txId = `tx-hold-${crypto.randomUUID().slice(0, 8)}`;
+    this.ctx.storage.sql.exec(
+      `INSERT INTO transactions (tx_id, account_id, posted_at, description, amount_cents, balance_after_cents)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      txId,
+      account.accountId,
+      Date.now(),
+      description,
+      0,
+      account.balanceCents,
+    );
+    return this.getLedger();
   }
 }

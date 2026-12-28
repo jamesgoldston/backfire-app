@@ -8,7 +8,7 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, and an admin role. The Hearthwell portal UI, dashboard pages, and the full test suite are later work.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, the member dashboard, hosts-file helpers, and a restyled admin view.
 
 ## Surfaces
 
@@ -21,8 +21,11 @@ The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are i
 - Successful login sets an HttpOnly session cookie. On `backfire.app` the cookie is scoped to that domain.
 - Dashboard APIs require that cookie and only touch the signed-in user's bait sessions.
 - `POST /api/sessions` creates a Hearthwell Credit Union session, seeds a fictional member ledger, mints hashed portal and unlock tokens, and registers institution hostnames in the Directory Durable Object.
+- `PUT /api/sessions/:id/ledger` updates the fake member, accounts, and transactions for an active session the signed-in user owns.
+- `POST /api/sessions/:id/unlock` issues a new one-time unlock link.
 - Bait sessions expire after 12 hours by default and can be revoked.
 - Login and unlock endpoints are rate-limited.
+- Signed-in users can download hosts-file helpers from `/helpers/hosts?os=windows|macos|linux`.
 
 ## First admin
 
@@ -46,5 +49,5 @@ Sign in at `/admin` or with `POST /api/login`. Admins can list users, inspect ea
 
 - Fictional institution names and original UI only
 - No real money movement; ledgers live only in the bait session
-- Bank HTML is served only with a valid session token
+- Bank HTML is served only with a valid session token. Missing or invalid tokens return a blank 404 with `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 - ScambaitToolkit stays inside Windows VMs and is never uploaded here

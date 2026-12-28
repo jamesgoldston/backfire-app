@@ -5,15 +5,21 @@ import {
   handleAdminSetUserStatus,
 } from "./admin";
 import { ensureBootstrapAdmin, handleLogin, handleLogout, handleMe, handleSignup } from "./auth";
+import { handleHostsHelper } from "./hosts-helper";
 import { isDashboardHost, isPortalHost, requestHost } from "./hosts";
+import { htmlResponse } from "./html";
 import { blankNotFound, jsonError } from "./http";
 import { handlePortal } from "./portal";
 import {
   handleCreateSession,
   handleGetSession,
+  handleListInstitutions,
   handleListSessions,
+  handleRemintUnlock,
   handleRevokeSession,
+  handleUpdateLedger,
 } from "./sessions";
+import { dashboardHtml } from "./ui/dashboard-view";
 import type { AppEnv } from "./types";
 
 export { Directory } from "./directory";
@@ -29,7 +35,7 @@ function matchAdminUserPath(pathname: string): { userId: string; action: string 
 }
 
 function matchSessionPath(pathname: string): { sessionId: string; action: string | null } | null {
-  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke))?$/);
+  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock))?$/);
   if (!match) {
     return null;
   }
@@ -46,19 +52,15 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
   }
 
   if (request.method === "GET" && pathname === "/") {
-    return new Response("Backfire dashboard API", {
-      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
-    });
+    return htmlResponse(dashboardHtml());
   }
 
   if (request.method === "GET" && pathname === "/admin") {
-    return new Response(adminViewHtml(), {
-      headers: {
-        "content-type": "text/html; charset=utf-8",
-        "cache-control": "no-store",
-        "x-robots-tag": "noindex",
-      },
-    });
+    return htmlResponse(adminViewHtml());
+  }
+
+  if (request.method === "GET" && pathname === "/helpers/hosts") {
+    return handleHostsHelper(request, env);
   }
 
   if (request.method === "POST" && pathname === "/api/signup") {
@@ -72,6 +74,9 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
   }
   if (request.method === "GET" && pathname === "/api/me") {
     return handleMe(request, env);
+  }
+  if (request.method === "GET" && pathname === "/api/institutions") {
+    return handleListInstitutions(request, env);
   }
   if (request.method === "POST" && pathname === "/api/sessions") {
     return handleCreateSession(request, env);
@@ -87,6 +92,12 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
     }
     if (request.method === "POST" && sessionPath.action === "revoke") {
       return handleRevokeSession(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "PUT" && sessionPath.action === "ledger") {
+      return handleUpdateLedger(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "POST" && sessionPath.action === "unlock") {
+      return handleRemintUnlock(request, env, sessionPath.sessionId);
     }
   }
 
