@@ -179,6 +179,7 @@ describe("Phase 1 host isolation", () => {
     await expectBlank404(await portalGet("/admin"));
     await expectBlank404(await portalGet("/api/me"));
     await expectBlank404(await portalGet("/api/sessions"));
+    await expectBlank404(await portalGet("/api/tools"));
     await expectBlank404(await portalGet("/helpers/hosts?os=linux"));
 
     const { session } = await startOwnedSession("host-isolation@example.com");
@@ -188,6 +189,6 @@ describe("Phase 1 host isolation", () => {
     const html = await gatedHome.text();
     expect(html).toContain("Hearthwell Credit Union");
     expect(html).not.toContain("Sign in to Backfire");
-    expect(html).not.toContain("Your bait sessions");
+    expect(html).not.toContain("Operator console");
   });
 });

@@ -8,25 +8,29 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, the member dashboard, hosts-file helpers, and a restyled admin view.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, hosts-file helpers, and a restyled admin view.
 
 ## Surfaces
 
-- `backfire.app` and `www.backfire.app`: marketing site, signup, dashboard, and admin
+- `backfire.app` and `www.backfire.app`: marketing site, signup, operator console, and admin
 - Institution domains such as `hearthwellcu.com` and `online.hearthwellcu.com`: token-gated portal, after those zones are added to the Cloudflare account that already holds `backfire.app`
 
 ## Auth and sessions
 
 - Signup, login, and logout use email and password. Passwords are hashed with PBKDF2-SHA-256 in the Worker.
 - Successful login sets an HttpOnly session cookie. On `backfire.app` the cookie is scoped to that domain.
-- Dashboard APIs require that cookie and only touch the signed-in user's bait sessions.
-- `POST /api/sessions` creates a Hearthwell Credit Union session, seeds a fictional member ledger, mints hashed portal and unlock tokens, and registers institution hostnames in the Directory Durable Object.
-- `PUT /api/sessions/:id/ledger` updates the fake member, accounts, and transactions for an active session the signed-in user owns.
+- Dashboard APIs require that cookie and only touch the signed-in user's bait sessions, notes, and timeline.
+- `GET /api/tools` returns the bait-tool catalog. Fake institution is the first available tool.
+- `POST /api/sessions` creates a Hearthwell Credit Union session, seeds a fictional member ledger, mints hashed portal and unlock tokens, attaches the Fake institution tool, records a session-created timeline event, and registers institution hostnames in the Directory Durable Object.
+- `GET /api/sessions/:id` returns the session workspace: status, attached tools, notes, timeline, and the ledger while the session is active.
+- `POST /api/sessions/:id/notes` stores a private operator note on a session the signed-in user owns.
+- `PUT /api/sessions/:id/ledger` updates the fake member, accounts, and transactions for an active session the signed-in user owns, and records a ledger-edit timeline event.
 - `POST /api/sessions/:id/unlock` issues a new one-time unlock link.
+- Unlock use, portal login, and session revoke append timeline events on that session.
 - Bait sessions expire after 12 hours by default and can be revoked.
 - Login and unlock endpoints are rate-limited.
 - Signed-in users can download hosts-file helpers from `/helpers/hosts?os=windows|macos|linux`.
-- `npm test` runs the Phase 1 gate and isolation checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows Hearthwell, one session cannot read another session's ledger, and the dashboard is not served on the institution host.
+- `npm test` runs the Phase 1 gate and isolation checks plus console workspace checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows Hearthwell, one session cannot read another session's ledger or notes, and the dashboard is not served on the institution host.
 
 ## First admin
 

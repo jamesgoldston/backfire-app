@@ -76,6 +76,44 @@ export type BaitLedger = {
   transactions: LedgerTransaction[];
 };
 
+export type TimelineKind =
+  | "session_created"
+  | "unlock_used"
+  | "portal_login"
+  | "ledger_edit"
+  | "session_revoked";
+
+export type SessionNote = {
+  noteId: string;
+  createdAt: number;
+  body: string;
+};
+
+export type TimelineEvent = {
+  eventId: string;
+  createdAt: number;
+  kind: TimelineKind;
+  summary: string;
+};
+
+export type SessionToolStatus = "attached" | "revoked";
+
+export type SessionTool = {
+  toolId: string;
+  kind: string;
+  status: SessionToolStatus;
+  config: Record<string, unknown>;
+};
+
+export type ToolAvailability = "available" | "unavailable";
+
+export type BaitToolCatalogItem = {
+  id: string;
+  name: string;
+  summary: string;
+  availability: ToolAvailability;
+};
+
 export type SeedLedger = BaitLedger;
 
 export type AppEnv = Env & {

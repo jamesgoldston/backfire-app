@@ -3,6 +3,7 @@ import { portalUnlockUrl } from "./html";
 import { json, jsonError, readJson, readString, SESSION_TTL_MS, sameOrigin } from "./http";
 import { getInstitution, HEARTHWELL, seedHearthwellLedger } from "./institutions";
 import { requireUser } from "./auth";
+import { BAIT_TOOL_CATALOG } from "./tools";
 import type {
   AppEnv,
   BaitLedger,
@@ -237,6 +238,14 @@ export async function handleListInstitutions(request: Request, env: AppEnv): Pro
   });
 }
 
+export async function handleListTools(request: Request, env: AppEnv): Promise<Response> {
+  const authed = await requireUser(request, env);
+  if (authed instanceof Response) {
+    return authed;
+  }
+  return json({ tools: BAIT_TOOL_CATALOG });
+}
+
 export async function handleListSessions(request: Request, env: AppEnv): Promise<Response> {
   const authed = await requireUser(request, env);
   if (authed instanceof Response) {
@@ -268,15 +277,55 @@ export async function handleGetSession(
   if (owned instanceof Response) {
     return owned;
   }
-  const ledger = owned.meta.status === "active" ? await baitSession(env, sessionId).getLedger() : null;
+  const sessionDo = baitSession(env, sessionId);
+  const ledger = owned.meta.status === "active" ? await sessionDo.getLedger() : null;
   const institution = getInstitution(owned.meta.institutionId);
+  const [notes, timeline, tools] = await Promise.all([
+    sessionDo.listNotes(),
+    sessionDo.listTimeline(),
+    sessionDo.listTools(),
+  ]);
   return json({
     session: publicSession(owned.meta, {
       institutionName: institution?.name ?? owned.meta.institutionId,
       hostnames: institution?.hostnames ?? [owned.meta.hostname],
     }),
     ledger,
+    notes,
+    timeline,
+    tools,
   });
+}
+
+export async function handleAddNote(
+  request: Request,
+  env: AppEnv,
+  sessionId: string,
+): Promise<Response> {
+  if (!sameOrigin(request)) {
+    return jsonError("Invalid origin", 403);
+  }
+  const authed = await requireUser(request, env);
+  if (authed instanceof Response) {
+    return authed;
+  }
+  const owned = await ownedSession(env, authed.profile.userId, sessionId);
+  if (owned instanceof Response) {
+    return owned;
+  }
+  const body = await readJson(request);
+  if (!body) {
+    return jsonError("Expected JSON body", 400);
+  }
+  const noteBody = readString(body, "body")?.trim() ?? "";
+  if (!noteBody || noteBody.length > 2000) {
+    return jsonError("Note must be 1 to 2000 characters", 400);
+  }
+  const note = await baitSession(env, sessionId).addNote(noteBody);
+  if (!note) {
+    return jsonError("Could not save the note", 409);
+  }
+  return json({ note }, 201);
 }
 
 export async function handleUpdateLedger(

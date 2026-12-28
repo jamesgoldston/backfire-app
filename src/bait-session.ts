@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { tokensMatch } from "./crypto";
+import { FAKE_INSTITUTION_TOOL_ID } from "./tools";
 import type {
   BaitLedger,
   BaitSessionMeta,
@@ -7,7 +8,12 @@ import type {
   LedgerMember,
   LedgerTransaction,
   SeedLedger,
+  SessionNote,
   SessionStatus,
+  SessionTool,
+  SessionToolStatus,
+  TimelineEvent,
+  TimelineKind,
 } from "./types";
 
 type MetaRow = {
@@ -42,6 +48,26 @@ type TransactionRow = {
   description: string;
   amount_cents: number;
   balance_after_cents: number;
+};
+
+type NoteRow = {
+  note_id: string;
+  created_at: number;
+  body: string;
+};
+
+type TimelineRow = {
+  event_id: string;
+  created_at: number;
+  kind: TimelineKind;
+  summary: string;
+};
+
+type ToolRow = {
+  tool_id: string;
+  kind: string;
+  status: SessionToolStatus;
+  config_json: string;
 };
 
 function mapMeta(row: MetaRow): BaitSessionMeta {
@@ -96,6 +122,23 @@ export class BaitSession extends DurableObject<Env> {
         CREATE TABLE IF NOT EXISTS portal_ui (
           signed_in INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS notes (
+          note_id TEXT PRIMARY KEY,
+          created_at INTEGER NOT NULL,
+          body TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS timeline (
+          event_id TEXT PRIMARY KEY,
+          created_at INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          summary TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS tools (
+          tool_id TEXT PRIMARY KEY,
+          kind TEXT NOT NULL,
+          status TEXT NOT NULL,
+          config_json TEXT NOT NULL
+        );
       `);
     });
   }
@@ -118,6 +161,68 @@ export class BaitSession extends DurableObject<Env> {
       return { ...row, status: "expired" };
     }
     return row;
+  }
+
+  private parseToolConfig(raw: string): Record<string, unknown> {
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        return value as Record<string, unknown>;
+      }
+    } catch {
+      // Keep a broken config from hiding the rest of the workspace.
+    }
+    return {};
+  }
+
+  private appendTimeline(kind: TimelineKind, summary: string, createdAt = Date.now()): void {
+    this.ctx.storage.sql.exec(
+      "INSERT INTO timeline (event_id, created_at, kind, summary) VALUES (?, ?, ?, ?)",
+      crypto.randomUUID(),
+      createdAt,
+      kind,
+      summary,
+    );
+  }
+
+  private attachInstitutionTool(institutionId: string, hostname: string, status: SessionToolStatus): void {
+    this.ctx.storage.sql.exec(
+      `INSERT OR REPLACE INTO tools (tool_id, kind, status, config_json)
+       VALUES (?, ?, ?, ?)`,
+      FAKE_INSTITUTION_TOOL_ID,
+      FAKE_INSTITUTION_TOOL_ID,
+      status,
+      JSON.stringify({ institutionId, hostname }),
+    );
+  }
+
+  private ensureWorkspace(row: MetaRow): void {
+    const toolCount =
+      this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM tools").toArray()[0]?.n ?? 0;
+    if (toolCount === 0) {
+      this.attachInstitutionTool(
+        row.institution_id,
+        row.hostname,
+        row.status === "revoked" ? "revoked" : "attached",
+      );
+    }
+    const createdCount =
+      this.ctx.storage.sql
+        .exec<{ n: number }>("SELECT COUNT(*) AS n FROM timeline WHERE kind = 'session_created'")
+        .toArray()[0]?.n ?? 0;
+    if (createdCount === 0) {
+      this.appendTimeline("session_created", "Session created", row.created_at);
+    }
+    if (row.status === "revoked") {
+      const revokedCount =
+        this.ctx.storage.sql
+          .exec<{ n: number }>("SELECT COUNT(*) AS n FROM timeline WHERE kind = 'session_revoked'")
+          .toArray()[0]?.n ?? 0;
+      if (revokedCount === 0) {
+        this.appendTimeline("session_revoked", "Session revoked");
+      }
+      this.ctx.storage.sql.exec("UPDATE tools SET status = 'revoked'");
+    }
   }
 
   async create(input: {
@@ -171,6 +276,8 @@ export class BaitSession extends DurableObject<Env> {
         tx.balanceAfterCents,
       );
     }
+    this.attachInstitutionTool(input.institutionId, input.hostname, "attached");
+    this.appendTimeline("session_created", "Session created", input.createdAt);
     return {
       sessionId: input.sessionId,
       userId: input.userId,
@@ -188,7 +295,9 @@ export class BaitSession extends DurableObject<Env> {
     if (!row) {
       return null;
     }
-    return mapMeta(this.expireIfNeeded(row));
+    const current = this.expireIfNeeded(row);
+    this.ensureWorkspace(current);
+    return mapMeta(current);
   }
 
   async getLedger(): Promise<BaitLedger | null> {
@@ -245,6 +354,7 @@ export class BaitSession extends DurableObject<Env> {
       return null;
     }
     this.ctx.storage.sql.exec("UPDATE meta SET unlock_consumed = 1 WHERE session_id = ?", current.session_id);
+    this.appendTimeline("unlock_used", "Unlock link used");
     return { portalTokenNeeded: true, expiresAt: current.expires_at };
   }
 
@@ -276,8 +386,13 @@ export class BaitSession extends DurableObject<Env> {
     if (!row) {
       return null;
     }
+    const alreadyRevoked = row.status === "revoked";
     this.ctx.storage.sql.exec("UPDATE meta SET status = 'revoked' WHERE session_id = ?", row.session_id);
     this.ctx.storage.sql.exec("UPDATE portal_ui SET signed_in = 0");
+    this.ctx.storage.sql.exec("UPDATE tools SET status = 'revoked'");
+    if (!alreadyRevoked) {
+      this.appendTimeline("session_revoked", "Session revoked");
+    }
     return mapMeta({ ...row, status: "revoked" });
   }
 
@@ -332,6 +447,7 @@ export class BaitSession extends DurableObject<Env> {
         tx.balanceAfterCents,
       );
     }
+    this.appendTimeline("ledger_edit", "Ledger saved");
     return this.getLedger();
   }
 
@@ -345,6 +461,73 @@ export class BaitSession extends DurableObject<Env> {
   async setPortalSignedIn(signedIn: boolean): Promise<void> {
     this.ctx.storage.sql.exec("DELETE FROM portal_ui");
     this.ctx.storage.sql.exec("INSERT INTO portal_ui (signed_in) VALUES (?)", signedIn ? 1 : 0);
+    if (signedIn) {
+      this.appendTimeline("portal_login", "Portal login");
+    }
+  }
+
+  async listNotes(): Promise<SessionNote[]> {
+    return this.ctx.storage.sql
+      .exec<NoteRow>("SELECT note_id, created_at, body FROM notes ORDER BY created_at DESC")
+      .toArray()
+      .map((row) => ({
+        noteId: row.note_id,
+        createdAt: row.created_at,
+        body: row.body,
+      }));
+  }
+
+  async addNote(body: string): Promise<SessionNote | null> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return null;
+    }
+    const note: SessionNote = {
+      noteId: crypto.randomUUID(),
+      createdAt: Date.now(),
+      body,
+    };
+    this.ctx.storage.sql.exec(
+      "INSERT INTO notes (note_id, created_at, body) VALUES (?, ?, ?)",
+      note.noteId,
+      note.createdAt,
+      note.body,
+    );
+    return note;
+  }
+
+  async listTimeline(): Promise<TimelineEvent[]> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return [];
+    }
+    return this.ctx.storage.sql
+      .exec<TimelineRow>(
+        "SELECT event_id, created_at, kind, summary FROM timeline ORDER BY created_at ASC, event_id ASC",
+      )
+      .toArray()
+      .map((row) => ({
+        eventId: row.event_id,
+        createdAt: row.created_at,
+        kind: row.kind,
+        summary: row.summary,
+      }));
+  }
+
+  async listTools(): Promise<SessionTool[]> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return [];
+    }
+    return this.ctx.storage.sql
+      .exec<ToolRow>("SELECT tool_id, kind, status, config_json FROM tools ORDER BY tool_id")
+      .toArray()
+      .map((row) => ({
+        toolId: row.tool_id,
+        kind: row.kind,
+        status: row.status,
+        config: this.parseToolConfig(row.config_json),
+      }));
   }
 
   async recordFailedTransfer(accountId: string, description: string): Promise<BaitLedger | null> {

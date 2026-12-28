@@ -4,7 +4,7 @@ export function dashboardHtml(): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Backfire</title>
+  <title>Backfire console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -49,11 +49,13 @@ export function dashboardHtml(): string {
     .metric .value { color: var(--ink); font-size: 32px; line-height: 1.2; font-weight: 700; margin-top: 8px; }
     label { display: block; margin: 0 0 16px; color: var(--ink); font-weight: 600; }
     label span { display: block; margin-bottom: 8px; }
-    input, select {
-      width: 100%; height: 44px; padding: 0 12px;
+    input, select, textarea {
+      width: 100%; padding: 0 12px;
       border: 1px solid #d6d3d1; border-radius: 8px; font: inherit; color: var(--ink); background: #fff;
     }
-    input:focus, select:focus, button:focus, a:focus { outline: 3px solid rgba(194, 65, 12, 0.28); outline-offset: 2px; }
+    input, select { height: 44px; }
+    textarea { min-height: 96px; padding: 12px; resize: vertical; }
+    input:focus, select:focus, textarea:focus, button:focus, a:focus { outline: 3px solid rgba(194, 65, 12, 0.28); outline-offset: 2px; }
     .password-row { display: flex; gap: 8px; align-items: center; }
     .password-row input { flex: 1; }
     .btn {
@@ -65,6 +67,7 @@ export function dashboardHtml(): string {
     .btn-secondary { background: #fff; color: var(--ink); border: 1px solid #d6d3d1; }
     .btn-danger { background: var(--err); color: #fff; }
     .btn-quiet { background: transparent; color: var(--muted); border: 0; padding: 0 8px; }
+    .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
     .hint { display: block; margin-top: 8px; color: var(--muted); font-weight: 400; }
     .error { color: var(--err); font-weight: 600; }
     .ok { color: var(--ok); font-weight: 600; }
@@ -76,11 +79,16 @@ export function dashboardHtml(): string {
     .chip-ok { background: #dcfce7; color: #166534; }
     .chip-warn { background: #fef3c7; color: #92400e; }
     .chip-err { background: #fee2e2; color: #991b1b; }
+    .chip-muted { background: #f5f5f4; color: #44403c; }
     .choice {
       display: block; width: 100%; text-align: left; padding: 16px; border-radius: 12px;
       border: 1px solid #d6d3d1; background: #fff; cursor: pointer; font: inherit;
     }
     .choice[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.16); }
+    .choice[disabled] { cursor: not-allowed; background: #fafaf9; }
+    .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .tool-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
+    .tool-card strong { display: block; color: var(--ink); margin-bottom: 8px; }
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     .grow { flex: 1; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -89,9 +97,14 @@ export function dashboardHtml(): string {
     .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
     .account-row { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 8px; margin-bottom: 8px; }
     .confirm { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+    .note { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .note:last-child { border-bottom: 0; padding-bottom: 0; }
+    .timeline { list-style: none; margin: 0; padding: 0; }
+    .timeline li { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .timeline li:last-child { border-bottom: 0; }
     code { font-size: 14px; }
     @media (max-width: 860px) {
-      .split, .metrics, .grid-2, .tx-row, .account-row { grid-template-columns: 1fr; }
+      .split, .metrics, .grid-2, .tx-row, .account-row, .catalog, .timeline li { grid-template-columns: 1fr; }
       header, main { padding-left: 16px; padding-right: 16px; }
     }
   </style>
@@ -105,7 +118,19 @@ export function dashboardHtml(): string {
   <script>
     const app = document.getElementById("app");
     const who = document.getElementById("who");
-    const state = { user: null, sessions: [], institutions: [], current: null, ledger: null, unlockUrl: "", confirmRevoke: false };
+    const state = {
+      user: null,
+      sessions: [],
+      institutions: [],
+      tools: [],
+      current: null,
+      ledger: null,
+      notes: [],
+      timeline: [],
+      attachedTools: [],
+      unlockUrl: "",
+      confirmRevoke: false
+    };
 
     function escapeHtml(value) {
       return String(value)
@@ -122,7 +147,14 @@ export function dashboardHtml(): string {
     function chip(status) {
       if (status === "active") return '<span class="chip chip-ok">Active</span>';
       if (status === "expired") return '<span class="chip chip-warn">Expired</span>';
+      if (status === "attached") return '<span class="chip chip-ok">Attached</span>';
+      if (status === "available") return '<span class="chip chip-ok">Available</span>';
+      if (status === "unavailable") return '<span class="chip chip-muted">Unavailable</span>';
+      if (status === "revoked") return '<span class="chip chip-err">Revoked</span>';
       return '<span class="chip chip-err">Revoked</span>';
+    }
+    function formatWhen(value) {
+      return new Date(value).toLocaleString();
     }
     async function api(path, options) {
       const response = await fetch(path, Object.assign({ credentials: "same-origin", headers: { "content-type": "application/json" } }, options || {}));
@@ -141,11 +173,20 @@ export function dashboardHtml(): string {
         renderAuth();
       };
     }
+    function renderError(title, message, retry) {
+      setWho();
+      app.innerHTML = '<section class="card"><h1>' + escapeHtml(title) + '</h1><p class="error">' + escapeHtml(message) + '</p><p class="muted">Try the request again, or sign in if this browser is no longer authenticated.</p><div class="row"><button class="btn btn-primary" id="retry" type="button">Try again</button>' + (state.user ? '<button class="btn btn-secondary" id="home" type="button">Back to console</button>' : '<button class="btn btn-secondary" id="signin" type="button">Sign in</button>') + '</div></section>';
+      document.getElementById("retry").onclick = retry;
+      const home = document.getElementById("home");
+      if (home) home.onclick = loadHome;
+      const signin = document.getElementById("signin");
+      if (signin) signin.onclick = function () { renderAuth(); };
+    }
 
     function renderAuth(mode) {
       setWho();
       const signup = mode === "signup";
-      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">Start a bait session, edit the fake ledger, and open the Hearthwell portal on the machine you control.</p><form id="auth-form"><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label><label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire gives you a fictional credit union portal that only opens with a one-time unlock link. You edit the member name, balances, and activity, then follow the hosts-file steps on Windows, macOS, or Linux.</p><p class="muted">The portal is original Hearthwell Credit Union design. It is not a copy of a real bank.</p></section></div>';
+      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">Open the operator console, start a bait session, and keep private notes on the machine you control.</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label><label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. They open only with a one-time unlock link.</p><p class="muted">The portal is original Hearthwell Credit Union design. It is not a copy of a real bank.</p></section></div>';
       const password = document.getElementById("password");
       const hint = document.getElementById("pw-hint");
       password.addEventListener("input", function () {
@@ -162,8 +203,19 @@ export function dashboardHtml(): string {
       document.getElementById("auth-form").onsubmit = async function (event) {
         event.preventDefault();
         const form = new FormData(event.target);
+        const email = String(form.get("email") || "").trim();
         const value = String(form.get("password") || "");
         const error = document.getElementById("auth-error");
+        if (!email) {
+          error.hidden = false;
+          error.textContent = "Enter an email address.";
+          return;
+        }
+        if (!value) {
+          error.hidden = false;
+          error.textContent = "Enter a password.";
+          return;
+        }
         if (signup && value.length < 10) {
           error.hidden = false;
           error.textContent = "Password must be at least 10 characters.";
@@ -185,25 +237,45 @@ export function dashboardHtml(): string {
 
     async function loadHome() {
       setWho();
-      const [sessions, institutions] = await Promise.all([api("/api/sessions"), api("/api/institutions")]);
-      if (!sessions.response.ok) {
+      const [sessions, institutions, tools] = await Promise.all([
+        api("/api/sessions"),
+        api("/api/institutions"),
+        api("/api/tools")
+      ]);
+      if (sessions.response.status === 401 || institutions.response.status === 401 || tools.response.status === 401) {
         state.user = null;
         renderAuth();
         return;
       }
+      if (!sessions.response.ok || !institutions.response.ok || !tools.response.ok) {
+        renderError("Could not load the console", sessions.data.error || institutions.data.error || tools.data.error || "The session list did not load.", loadHome);
+        return;
+      }
       state.sessions = sessions.data.sessions || [];
       state.institutions = institutions.data.institutions || [];
+      state.tools = tools.data.tools || [];
       renderHome();
+    }
+
+    function catalogCards(selectable) {
+      return state.tools.map(function (tool, index) {
+        const available = tool.availability === "available";
+        if (!selectable) {
+          return '<article class="tool-card"><div class="row"><strong class="grow">' + escapeHtml(tool.name) + '</strong>' + chip(tool.availability) + '</div><p class="muted">' + escapeHtml(tool.summary) + '</p></article>';
+        }
+        return '<button class="choice" type="button" data-tool="' + escapeHtml(tool.id) + '" aria-pressed="' + (available && index === 0 ? "true" : "false") + '"' + (available ? "" : " disabled") + '><div class="row"><strong class="grow">' + escapeHtml(tool.name) + '</strong>' + chip(tool.availability) + '</div><div class="muted">' + escapeHtml(tool.summary) + '</div></button>';
+      }).join("");
     }
 
     function renderHome() {
       const active = state.sessions.filter(function (s) { return s.status === "active"; }).length;
+      const availableTools = state.tools.filter(function (tool) { return tool.availability === "available"; }).length;
       const rows = state.sessions.map(function (session) {
-        return '<tr><td>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td>' + chip(session.status) + '</td><td class="num">' + escapeHtml(new Date(session.createdAt).toLocaleString()) + '</td><td><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open session</button></td></tr>';
+        return '<tr><td>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td>' + chip(session.status) + '</td><td class="num">' + escapeHtml(formatWhen(session.createdAt)) + '</td><td><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
       }).join("");
-      const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a Hearthwell session to edit a fake ledger and get an unlock link.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
+      const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep notes and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
       const headerAction = state.sessions.length ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
-      app.innerHTML = '<div class="stack"><div><h1>Your bait sessions</h1><p class="muted">Create a session, edit the fake ledger, then open the portal with the unlock link.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Institutions</div><div class="value">' + state.institutions.length + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : empty) + '</section></div>';
+      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Notes stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution is the first available tool. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
@@ -212,13 +284,22 @@ export function dashboardHtml(): string {
     }
 
     function renderStart() {
+      const firstAvailable = state.tools.find(function (tool) { return tool.availability === "available"; });
       const cards = state.institutions.map(function (inst, index) {
         return '<button class="choice" type="button" data-inst="' + escapeHtml(inst.id) + '" aria-pressed="' + (index === 0 ? "true" : "false") + '"><strong>' + escapeHtml(inst.name) + '</strong><div class="muted">' + escapeHtml(inst.hostname) + '</div><div>Fictional credit union portal with accounts, activity, and a transfer screen.</div></button>';
       }).join("");
-      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to sessions</button></p><section class="card"><h1>Start a bait session</h1><p class="muted">Choose the institution the portal should present. Hearthwell is the Phase 1 option.</p><div class="stack" id="choices">' + cards + '</div><p class="error" id="start-error" hidden></p><div class="row" style="margin-top:24px"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div>';
+      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><section class="card"><h1>Start a bait session</h1><p class="muted">Choose a bait tool, then the fictional institution the portal should present.</p><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div><h2 style="margin-top:24px">Institution</h2><div class="stack" id="choices">' + cards + '</div><p class="error" id="start-error" hidden></p><div class="row" style="margin-top:24px"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div>';
       document.getElementById("back").onclick = renderHome;
       document.getElementById("cancel").onclick = renderHome;
+      let selectedTool = firstAvailable && firstAvailable.id;
       let selected = state.institutions[0] && state.institutions[0].id;
+      app.querySelectorAll("[data-tool]").forEach(function (button) {
+        button.onclick = function () {
+          if (button.disabled) return;
+          selectedTool = button.getAttribute("data-tool");
+          app.querySelectorAll("[data-tool]").forEach(function (other) { other.setAttribute("aria-pressed", other === button ? "true" : "false"); });
+        };
+      });
       app.querySelectorAll("[data-inst]").forEach(function (button) {
         button.onclick = function () {
           selected = button.getAttribute("data-inst");
@@ -226,9 +307,14 @@ export function dashboardHtml(): string {
         };
       });
       document.getElementById("create").onclick = async function () {
+        const error = document.getElementById("start-error");
+        if (selectedTool !== "fake-institution") {
+          error.hidden = false;
+          error.textContent = "Choose Fake institution to start this session.";
+          return;
+        }
         const result = await api("/api/sessions", { method: "POST", body: JSON.stringify({ institutionId: selected }) });
         if (!result.response.ok) {
-          const error = document.getElementById("start-error");
           error.hidden = false;
           error.textContent = result.data.error || "Could not create the session.";
           return;
@@ -239,15 +325,73 @@ export function dashboardHtml(): string {
 
     async function openSession(sessionId, unlockUrl) {
       const result = await api("/api/sessions/" + sessionId);
+      if (result.response.status === 401) {
+        state.user = null;
+        renderAuth();
+        return;
+      }
       if (!result.response.ok) {
-        renderHome();
+        renderError("Could not open the workspace", result.data.error || "This session could not be loaded.", function () { openSession(sessionId, unlockUrl); });
         return;
       }
       state.current = result.data.session;
       state.ledger = result.data.ledger;
+      state.notes = result.data.notes || [];
+      state.timeline = result.data.timeline || [];
+      state.attachedTools = result.data.tools || [];
       state.unlockUrl = unlockUrl || "";
       state.confirmRevoke = false;
       renderSession();
+    }
+
+    function notesBlock(primary) {
+      const items = state.notes.map(function (note) {
+        return '<article class="note"><div class="muted">' + escapeHtml(formatWhen(note.createdAt)) + '</div><p>' + escapeHtml(note.body) + '</p></article>';
+      }).join("");
+      const empty = '<p class="muted">No operator notes yet. Add a private note about this session.</p>';
+      return '<section class="card"><h2>Operator notes</h2><p class="muted">Notes stay private to your account. Admins can see that this session exists. They cannot read these notes.</p>' + (state.notes.length ? items : empty) + '<form id="note-form"><label><span>New note</span><textarea name="body" maxlength="2000" required placeholder="What happened on this session?"></textarea></label><p class="error" id="note-error" hidden></p><button class="btn ' + (primary ? "btn-primary" : "btn-secondary") + '" type="submit">Save note</button></form></section>';
+    }
+
+    function timelineBlock() {
+      const items = state.timeline.map(function (event) {
+        return '<li><span class="muted">' + escapeHtml(formatWhen(event.createdAt)) + '</span><span>' + escapeHtml(event.summary) + '</span></li>';
+      }).join("");
+      const empty = '<p class="muted">No timeline events yet.</p>';
+      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
+    }
+
+    function toolsBlock() {
+      const items = state.attachedTools.map(function (tool) {
+        const name = tool.kind === "fake-institution" ? "Fake institution" : tool.kind;
+        const host = tool.config && tool.config.hostname ? String(tool.config.hostname) : "";
+        return '<article class="tool-card"><div class="row"><strong class="grow">' + escapeHtml(name) + '</strong>' + chip(tool.status) + '</div><p class="muted">' + escapeHtml(host) + '</p></article>';
+      }).join("");
+      return '<section class="card"><h2>Attached tools</h2>' + (items || '<p class="muted">No bait tools are attached to this session.</p>') + '</section>';
+    }
+
+    function bindNotes() {
+      const form = document.getElementById("note-form");
+      if (!form) return;
+      form.onsubmit = async function (event) {
+        event.preventDefault();
+        const body = String(form.body.value || "").trim();
+        const error = document.getElementById("note-error");
+        if (!body) {
+          error.hidden = false;
+          error.textContent = "Write a note before saving.";
+          return;
+        }
+        const result = await api("/api/sessions/" + state.current.sessionId + "/notes", {
+          method: "POST",
+          body: JSON.stringify({ body: body })
+        });
+        if (!result.response.ok) {
+          error.hidden = false;
+          error.textContent = result.data.error || "Could not save the note.";
+          return;
+        }
+        await openSession(state.current.sessionId, state.unlockUrl);
+      };
     }
 
     function renderSession() {
@@ -256,9 +400,9 @@ export function dashboardHtml(): string {
       const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname.endsWith(".workers.dev");
       const helper = function (os) { return "/helpers/hosts?os=" + os + (local ? "&local=1" : ""); };
       if (!ledger) {
-        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to sessions</button></p><section class="card"><h1>Session closed</h1><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available.</p>' + chip(session.status) + '<p><button class="btn btn-primary" id="home" type="button">Back to sessions</button></p></section></div>';
+        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Notes and the timeline stay on this workspace.</p></section>' + toolsBlock() + notesBlock(true) + timelineBlock() + '</div>';
         document.getElementById("back").onclick = loadHome;
-        document.getElementById("home").onclick = loadHome;
+        bindNotes();
         return;
       }
       const accounts = ledger.accounts.map(function (account, index) {
@@ -270,12 +414,16 @@ export function dashboardHtml(): string {
       const revokeBlock = state.confirmRevoke
         ? '<section class="card"><h2>Revoke this session?</h2><p>The portal will stop opening. This cannot be undone.</p><div class="confirm"><button class="btn btn-secondary" id="cancel-revoke" type="button">Cancel</button><button class="btn btn-danger" id="confirm-revoke" type="button">Revoke session</button></div></section>'
         : "";
-      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to sessions</button></p><div class="row"><div class="grow"><h1>' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + '</h1><p class="muted">' + escapeHtml(session.hostname) + ' · ' + chip(session.status) + '</p></div><button class="btn btn-secondary" id="revoke" type="button">Revoke session</button></div>' +
+      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname) + ' · ' + chip(session.status) + '</p></div><button class="btn btn-secondary" id="revoke" type="button">Revoke session</button></div>' +
         revokeBlock +
+        toolsBlock() +
         (state.unlockUrl ? '<section class="card"><h2>Unlock link</h2><p>Open this once on the machine that has the hosts file. The link works a single time.</p><p class="unlock-url"><a href="' + escapeHtml(state.unlockUrl) + '">' + escapeHtml(state.unlockUrl) + '</a></p><div class="row"><button class="btn btn-secondary" id="copy-unlock" type="button">Copy unlock link</button></div><p class="muted">Portal member number: ' + escapeHtml(ledger.member.memberNumber) + '. Any password is accepted after unlock.</p></section>' : '<section class="card"><h2>Unlock link</h2><p class="muted">The original unlock link is shown only when the session is created or reminted.</p><button class="btn btn-secondary" id="remint" type="button">Issue a new unlock link</button></section>') +
         '<section class="card"><h2>Hosts file</h2><p>Map the Hearthwell hostnames on the bait machine only. Download the helper for that computer, then run it.</p><div class="row"><a class="btn btn-secondary" href="' + helper("windows") + '">Download Windows helper</a><a class="btn btn-secondary" href="' + helper("macos") + '">Download macOS helper</a><a class="btn btn-secondary" href="' + helper("linux") + '">Download Linux helper</a></div><p class="muted" style="margin-top:16px">Windows: run the PowerShell file as Administrator. macOS and Linux: run <code>sudo bash backfire-hosts.sh</code>.</p></section>' +
+        notesBlock(false) +
+        timelineBlock() +
         '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the Hearthwell portal after unlock.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
       document.getElementById("back").onclick = loadHome;
+      bindNotes();
       const copyUnlock = document.getElementById("copy-unlock");
       if (copyUnlock) copyUnlock.onclick = async function () {
         try {
@@ -288,7 +436,10 @@ export function dashboardHtml(): string {
       const remint = document.getElementById("remint");
       if (remint) remint.onclick = async function () {
         const result = await api("/api/sessions/" + session.sessionId + "/unlock", { method: "POST", body: "{}" });
-        if (!result.response.ok) { alert(result.data.error || "Could not issue a new unlock link."); return; }
+        if (!result.response.ok) {
+          renderError("Could not issue a new unlock link", result.data.error || "The unlock link was not reminted.", function () { openSession(session.sessionId); });
+          return;
+        }
         state.unlockUrl = result.data.unlockUrl;
         renderSession();
       };
@@ -301,8 +452,11 @@ export function dashboardHtml(): string {
       const confirmRevoke = document.getElementById("confirm-revoke");
       if (confirmRevoke) confirmRevoke.onclick = async function () {
         const result = await api("/api/sessions/" + session.sessionId + "/revoke", { method: "POST", body: "{}" });
-        if (!result.response.ok) { alert(result.data.error || "Could not revoke the session."); return; }
-        await loadHome();
+        if (!result.response.ok) {
+          renderError("Could not revoke the session", result.data.error || "The session is still active.", function () { openSession(session.sessionId); });
+          return;
+        }
+        await openSession(session.sessionId);
       };
       document.getElementById("add-tx").onclick = function () {
         state.ledger.transactions.push({ txId: crypto.randomUUID(), accountId: ledger.accounts[0].accountId, postedAt: Date.now(), description: "New activity", amountCents: 0, balanceAfterCents: ledger.accounts[0].balanceCents });
@@ -341,8 +495,7 @@ export function dashboardHtml(): string {
           error.textContent = result.data.error || "Could not save the ledger.";
           return;
         }
-        state.ledger = result.data.ledger;
-        renderSession();
+        await openSession(session.sessionId, state.unlockUrl);
         const saved = document.getElementById("ledger-ok");
         if (saved) {
           saved.hidden = false;
@@ -352,13 +505,21 @@ export function dashboardHtml(): string {
     }
 
     async function boot() {
-      const me = await api("/api/me");
-      if (me.response.ok) {
-        state.user = me.data.user;
-        await loadHome();
-        return;
+      try {
+        const me = await api("/api/me");
+        if (me.response.ok) {
+          state.user = me.data.user;
+          await loadHome();
+          return;
+        }
+        if (me.response.status === 401) {
+          renderAuth();
+          return;
+        }
+        renderError("Could not check the signed-in account", me.data.error || "The console could not confirm this session.", boot);
+      } catch (err) {
+        renderError("Could not reach Backfire", "The console did not get a response. Check the connection and try again.", boot);
       }
-      renderAuth();
     }
     boot();
   </script>

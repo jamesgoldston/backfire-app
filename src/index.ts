@@ -11,10 +11,12 @@ import { htmlResponse } from "./html";
 import { blankNotFound, jsonError } from "./http";
 import { handlePortal } from "./portal";
 import {
+  handleAddNote,
   handleCreateSession,
   handleGetSession,
   handleListInstitutions,
   handleListSessions,
+  handleListTools,
   handleRemintUnlock,
   handleRevokeSession,
   handleUpdateLedger,
@@ -35,7 +37,7 @@ function matchAdminUserPath(pathname: string): { userId: string; action: string 
 }
 
 function matchSessionPath(pathname: string): { sessionId: string; action: string | null } | null {
-  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock))?$/);
+  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock|notes))?$/);
   if (!match) {
     return null;
   }
@@ -78,6 +80,9 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
   if (request.method === "GET" && pathname === "/api/institutions") {
     return handleListInstitutions(request, env);
   }
+  if (request.method === "GET" && pathname === "/api/tools") {
+    return handleListTools(request, env);
+  }
   if (request.method === "POST" && pathname === "/api/sessions") {
     return handleCreateSession(request, env);
   }
@@ -98,6 +103,9 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
     }
     if (request.method === "POST" && sessionPath.action === "unlock") {
       return handleRemintUnlock(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "POST" && sessionPath.action === "notes") {
+      return handleAddNote(request, env, sessionPath.sessionId);
     }
   }
 
