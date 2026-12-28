@@ -26,6 +26,7 @@ The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are i
 - Bait sessions expire after 12 hours by default and can be revoked.
 - Login and unlock endpoints are rate-limited.
 - Signed-in users can download hosts-file helpers from `/helpers/hosts?os=windows|macos|linux`.
+- `npm test` runs the Phase 1 gate and isolation checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows Hearthwell, one session cannot read another session's ledger, and the dashboard is not served on the institution host.
 
 ## First admin
 
