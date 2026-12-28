@@ -81,8 +81,27 @@ export type TimelineKind =
   | "unlock_used"
   | "portal_login"
   | "ledger_edit"
+  | "persona_edit"
   | "evidence_added"
   | "session_revoked";
+
+export type SessionPersona = {
+  displayName: string;
+  address: string;
+  occupation: string;
+  memberNumber: string;
+  phoneAlias: string;
+};
+
+export type BaitDocumentKind = "welcome" | "statement" | "invoice" | "shipping";
+
+export type BaitDocumentItem = {
+  kind: BaitDocumentKind;
+  title: string;
+  filename: string;
+  contentType: "application/pdf";
+  fictional: true;
+};
 
 export type EvidenceKind = "upload" | "portal_event";
 

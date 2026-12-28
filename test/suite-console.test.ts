@@ -56,6 +56,9 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Bait-tool catalog");
     expect(html).toContain("Fake institution");
     expect(html).toContain("Evidence capture");
+    expect(html).toContain("Persona kit");
+    expect(html).toContain("Bait documents");
+    expect(html).toContain("not valid identity documents");
     expect(html).toContain("Portal event log");
     expect(html).toContain("Export session");
   });
@@ -76,7 +79,11 @@ describe("Operator console catalog and workspace", () => {
       name: "Evidence capture",
       availability: "available",
     });
-    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(2);
+    expect(body.tools.find((tool) => tool.id === "persona")).toMatchObject({
+      name: "Persona kit",
+      availability: "available",
+    });
+    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(3);
   });
 
   it("rejects unauthenticated catalog, notes, and workspace reads", async () => {

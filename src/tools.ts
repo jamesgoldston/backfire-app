@@ -18,8 +18,8 @@ export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
   {
     id: "persona",
     name: "Persona kit",
-    summary: "Fictional bait identity reused across tools. Not available in this console yet.",
-    availability: "unavailable",
+    summary: "Fictional bait identity and generated documents for this session. Not valid identity papers.",
+    availability: "available",
   },
   {
     id: "calls",

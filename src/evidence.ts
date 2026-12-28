@@ -429,11 +429,12 @@ export async function handleExportSession(
     return owned;
   }
   const sessionDo = baitSession(env, sessionId);
-  const [notes, timeline, evidence, portalEvents] = await Promise.all([
+  const [notes, timeline, evidence, portalEvents, persona] = await Promise.all([
     sessionDo.listNotes(),
     sessionDo.listTimeline(),
     sessionDo.listEvidence(),
     sessionDo.listPortalEvents(),
+    sessionDo.getPersona(),
   ]);
   const bundle = {
     exportedAt: Date.now(),
@@ -445,6 +446,7 @@ export async function handleExportSession(
       createdAt: owned.meta.createdAt,
       expiresAt: owned.meta.expiresAt,
     },
+    persona,
     notes,
     timeline,
     evidence: evidence.map(publicEvidence),

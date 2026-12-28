@@ -4,6 +4,7 @@ import { json, jsonError, readJson, readString, SESSION_TTL_MS, sameOrigin } fro
 import { getInstitution, HEARTHWELL, seedHearthwellLedger } from "./institutions";
 import { requireUser } from "./auth";
 import { listSessionEvidence } from "./evidence";
+import { loadSessionPersonaKit } from "./persona";
 import { BAIT_TOOL_CATALOG } from "./tools";
 import type {
   AppEnv,
@@ -281,11 +282,12 @@ export async function handleGetSession(
   const sessionDo = baitSession(env, sessionId);
   const ledger = owned.meta.status === "active" ? await sessionDo.getLedger() : null;
   const institution = getInstitution(owned.meta.institutionId);
-  const [notes, timeline, tools, captured] = await Promise.all([
+  const [notes, timeline, tools, captured, kit] = await Promise.all([
     sessionDo.listNotes(),
     sessionDo.listTimeline(),
     sessionDo.listTools(),
     listSessionEvidence(env, sessionId),
+    loadSessionPersonaKit(env, sessionId),
   ]);
   return json({
     session: publicSession(owned.meta, {
@@ -293,6 +295,8 @@ export async function handleGetSession(
       hostnames: institution?.hostnames ?? [owned.meta.hostname],
     }),
     ledger,
+    persona: kit.persona,
+    documents: kit.documents,
     notes,
     timeline,
     tools,

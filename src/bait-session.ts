@@ -13,12 +13,14 @@ import type {
   PortalEventKind,
   SeedLedger,
   SessionNote,
+  SessionPersona,
   SessionStatus,
   SessionTool,
   SessionToolStatus,
   TimelineEvent,
   TimelineKind,
 } from "./types";
+import { seedSessionPersona } from "./persona";
 
 type MetaRow = {
   session_id: string;
@@ -91,6 +93,14 @@ type PortalEventRow = {
   kind: PortalEventKind;
   path: string;
   summary: string;
+};
+
+type PersonaRow = {
+  display_name: string;
+  address: string;
+  occupation: string;
+  member_number: string;
+  phone_alias: string;
 };
 
 export type StoredEvidence = EvidenceItem & { r2Key: string };
@@ -180,6 +190,13 @@ export class BaitSession extends DurableObject<Env> {
           kind TEXT NOT NULL,
           path TEXT NOT NULL,
           summary TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS persona (
+          display_name TEXT NOT NULL,
+          address TEXT NOT NULL,
+          occupation TEXT NOT NULL,
+          member_number TEXT NOT NULL,
+          phone_alias TEXT NOT NULL
         );
       `);
     });
@@ -318,6 +335,7 @@ export class BaitSession extends DurableObject<Env> {
         tx.balanceAfterCents,
       );
     }
+    this.writePersona(seedSessionPersona(input.ledger.member));
     this.attachInstitutionTool(input.institutionId, input.hostname, "attached");
     this.appendTimeline("session_created", "Session created", input.createdAt);
     return {
@@ -489,8 +507,104 @@ export class BaitSession extends DurableObject<Env> {
         tx.balanceAfterCents,
       );
     }
+    this.syncPersonaIdentity(ledger.member.displayName, ledger.member.memberNumber);
     this.appendTimeline("ledger_edit", "Ledger saved");
     return this.getLedger();
+  }
+
+  private mapPersona(row: PersonaRow): SessionPersona {
+    return {
+      displayName: row.display_name,
+      address: row.address,
+      occupation: row.occupation,
+      memberNumber: row.member_number,
+      phoneAlias: row.phone_alias,
+    };
+  }
+
+  private readPersonaRow(): PersonaRow | null {
+    return (
+      this.ctx.storage.sql
+        .exec<PersonaRow>(
+          `SELECT display_name, address, occupation, member_number, phone_alias
+           FROM persona LIMIT 1`,
+        )
+        .toArray()[0] ?? null
+    );
+  }
+
+  private writePersona(persona: SessionPersona): void {
+    this.ctx.storage.sql.exec("DELETE FROM persona");
+    this.ctx.storage.sql.exec(
+      `INSERT INTO persona (display_name, address, occupation, member_number, phone_alias)
+       VALUES (?, ?, ?, ?, ?)`,
+      persona.displayName,
+      persona.address,
+      persona.occupation,
+      persona.memberNumber,
+      persona.phoneAlias,
+    );
+  }
+
+  private syncPersonaIdentity(displayName: string, memberNumber: string): void {
+    const current = this.readPersonaRow();
+    if (!current) {
+      this.writePersona(seedSessionPersona({ displayName, memberNumber }));
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE persona SET display_name = ?, member_number = ?",
+      displayName,
+      memberNumber,
+    );
+  }
+
+  private syncLedgerIdentity(displayName: string, memberNumber: string): void {
+    const member = this.ctx.storage.sql
+      .exec<MemberRow>("SELECT display_name, member_number FROM member LIMIT 1")
+      .toArray()[0];
+    if (!member) {
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE member SET display_name = ?, member_number = ?",
+      displayName,
+      memberNumber,
+    );
+  }
+
+  async getPersona(): Promise<SessionPersona | null> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return null;
+    }
+    const row = this.readPersonaRow();
+    if (row) {
+      return this.mapPersona(row);
+    }
+    const member = this.ctx.storage.sql
+      .exec<MemberRow>("SELECT display_name, member_number FROM member LIMIT 1")
+      .toArray()[0];
+    if (!member) {
+      return null;
+    }
+    const seeded = seedSessionPersona({
+      displayName: member.display_name,
+      memberNumber: member.member_number,
+    });
+    this.writePersona(seeded);
+    return seeded;
+  }
+
+  async updatePersona(persona: SessionPersona): Promise<SessionPersona | null> {
+    const meta = await this.getMeta();
+    if (!meta || meta.status !== "active") {
+      return null;
+    }
+    this.writePersona(persona);
+    this.syncLedgerIdentity(persona.displayName, persona.memberNumber);
+    this.appendTimeline("persona_edit", "Persona saved");
+    return this.getPersona();
   }
 
   async isPortalSignedIn(): Promise<boolean> {
