@@ -1,7 +1,15 @@
 import { hashToken, randomToken } from "./crypto";
 import { readPortalCookie, setPortalCookie } from "./cookies";
-import { blankNotFound, clientIp } from "./http";
+import { htmlResponse, readForm } from "./html";
 import { requestHost } from "./hosts";
+import { blankNotFound, clientIp } from "./http";
+import {
+  portalAccountHtml,
+  portalAccountsHtml,
+  portalLoginHtml,
+  portalMissingHtml,
+  portalTransferHtml,
+} from "./ui/portal-view";
 import type { AppEnv } from "./types";
 
 const UNLOCK_LIMIT = 20;
@@ -25,6 +33,14 @@ async function activeHostnameSession(env: AppEnv, host: string) {
     return null;
   }
   return { record, meta };
+}
+
+function redirect(location: string, headers?: HeadersInit): Response {
+  const out = new Headers(headers);
+  out.set("location", location);
+  out.set("cache-control", "no-store");
+  out.set("x-robots-tag", "noindex");
+  return new Response(null, { status: 303, headers: out });
 }
 
 export async function handlePortal(request: Request, env: AppEnv): Promise<Response> {
@@ -54,6 +70,7 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
     }
     const portalToken = randomToken();
     await baitSession(env, mapped.record.sessionId).setPortalTokenHash(await hashToken(portalToken));
+    await baitSession(env, mapped.record.sessionId).setPortalSignedIn(false);
     const maxAge = Math.max(0, Math.floor((consumed.expiresAt - Date.now()) / 1000));
     return new Response(null, {
       status: 302,
@@ -80,13 +97,71 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
     return blankNotFound();
   }
 
-  // Portal UI is a later task. A valid cookie proves the gate without serving bank pages.
-  return new Response(JSON.stringify({ ok: true, institutionId: valid.institutionId }), {
-    status: 200,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-robots-tag": "noindex",
-    },
-  });
+  const session = baitSession(env, mapped.record.sessionId);
+  const signedIn = await session.isPortalSignedIn();
+  const ledger = await session.getLedger();
+  if (!ledger) {
+    return blankNotFound();
+  }
+
+  if (url.pathname === "/login" && request.method === "POST") {
+    const form = await readForm(request);
+    const memberNumber = (form.get("memberNumber") ?? "").trim();
+    const password = form.get("password") ?? "";
+    if (!memberNumber || !password) {
+      return htmlResponse(portalLoginHtml("Enter the member number and password."), 400);
+    }
+    if (memberNumber !== ledger.member.memberNumber) {
+      return htmlResponse(portalLoginHtml("That member number does not match this session."), 401);
+    }
+    await session.setPortalSignedIn(true);
+    return redirect("/accounts");
+  }
+
+  if (url.pathname === "/logout" && request.method === "POST") {
+    await session.setPortalSignedIn(false);
+    return redirect("/");
+  }
+
+  if (!signedIn) {
+    if (url.pathname === "/" || url.pathname === "/login") {
+      return htmlResponse(portalLoginHtml());
+    }
+    return redirect("/");
+  }
+
+  if (url.pathname === "/" || url.pathname === "/accounts") {
+    return htmlResponse(portalAccountsHtml(ledger));
+  }
+
+  const accountMatch = url.pathname.match(/^\/accounts\/([^/]+)$/);
+  if (accountMatch && request.method === "GET") {
+    const accountId = decodeURIComponent(accountMatch[1] ?? "");
+    const account = ledger.accounts.find((item) => item.accountId === accountId);
+    if (!account) {
+      return htmlResponse(portalMissingHtml(), 404);
+    }
+    return htmlResponse(portalAccountHtml(ledger, account));
+  }
+
+  if (url.pathname === "/transfer" && request.method === "GET") {
+    return htmlResponse(portalTransferHtml(ledger));
+  }
+
+  if (url.pathname === "/transfer" && request.method === "POST") {
+    const form = await readForm(request);
+    const accountId = (form.get("accountId") ?? "").trim();
+    const amount = (form.get("amount") ?? "").trim();
+    const recipient = (form.get("recipient") ?? "").trim() || "outside recipient";
+    await session.recordFailedTransfer(accountId, `Transfer to ${recipient} could not be completed`);
+    return htmlResponse(
+      portalTransferHtml(
+        ledger,
+        "Hearthwell could not send this transfer. No money left the account. Try again later or call member services.",
+        { accountId, amount, recipient },
+      ),
+    );
+  }
+
+  return htmlResponse(portalMissingHtml(), 404);
 }

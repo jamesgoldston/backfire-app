@@ -1,0 +1,161 @@
+import { requireUser } from "./auth";
+import { isLocalDashboardHost } from "./html";
+import { jsonError } from "./http";
+import { HEARTHWELL } from "./institutions";
+import type { AppEnv } from "./types";
+
+const HOSTNAMES = HEARTHWELL.hostnames;
+
+function localFlag(request: Request): boolean {
+  const url = new URL(request.url);
+  if (url.searchParams.get("local") === "1") {
+    return true;
+  }
+  return isLocalDashboardHost(url.hostname);
+}
+
+function windowsScript(local: boolean): string {
+  const ipBlock = local
+    ? `$ips = @("127.0.0.1")`
+    : `$ips = @(Resolve-DnsName -Name "backfire.app" -Type A | Where-Object { $_.IPAddress } | Select-Object -ExpandProperty IPAddress -Unique)
+if (-not $ips -or $ips.Count -eq 0) {
+  Write-Error "Could not resolve backfire.app. Check the network and try again."
+  exit 1
+}`;
+
+  return `# Backfire hosts helper for Windows
+# Maps Hearthwell Credit Union hostnames on this machine only.
+# Run from an elevated PowerShell prompt.
+
+$ErrorActionPreference = "Stop"
+${ipBlock}
+$hostsPath = Join-Path $env:SystemRoot "System32\\drivers\\etc\\hosts"
+$markerStart = "# BEGIN backfire-hearthwell"
+$markerEnd = "# END backfire-hearthwell"
+$names = @(${HOSTNAMES.map((name) => `"${name}"`).join(", ")})
+
+$existing = @()
+if (Test-Path $hostsPath) {
+  $existing = Get-Content -Path $hostsPath
+}
+
+$kept = New-Object System.Collections.Generic.List[string]
+$skip = $false
+foreach ($line in $existing) {
+  if ($line -eq $markerStart) { $skip = $true; continue }
+  if ($line -eq $markerEnd) { $skip = $false; continue }
+  if (-not $skip) { [void]$kept.Add($line) }
+}
+
+[void]$kept.Add($markerStart)
+foreach ($ip in $ips) {
+  foreach ($name in $names) {
+    [void]$kept.Add("$ip $name")
+  }
+}
+[void]$kept.Add($markerEnd)
+Set-Content -Path $hostsPath -Value $kept -Encoding ascii
+Write-Host "Hearthwell hostnames now resolve on this machine only."
+Write-Host "Open the unlock URL from the Backfire dashboard next."
+`;
+}
+
+function unixScript(local: boolean): string {
+  const ipBlock = local
+    ? `IPS="127.0.0.1"`
+    : `IPS="$( (command -v dig >/dev/null && dig +short backfire.app A) || (command -v getent >/dev/null && getent ahostsv4 backfire.app | awk '{print $1}') || true )"
+IPS="$(printf '%s\\n' "$IPS" | awk 'NF && $1 ~ /^[0-9.]+$/ {print $1}' | sort -u)"
+if [ -z "$IPS" ]; then
+  echo "Could not resolve backfire.app. Check the network and try again." >&2
+  exit 1
+fi`;
+
+  return `#!/usr/bin/env bash
+# Backfire hosts helper for macOS and Linux
+# Maps Hearthwell Credit Union hostnames on this machine only.
+# Run with sudo.
+
+set -euo pipefail
+${ipBlock}
+HOSTS_FILE="/etc/hosts"
+MARKER_START="# BEGIN backfire-hearthwell"
+MARKER_END="# END backfire-hearthwell"
+NAMES="${HOSTNAMES.join(" ")}"
+
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+if [ -f "$HOSTS_FILE" ]; then
+  awk -v start="$MARKER_START" -v end="$MARKER_END" '
+    $0 == start { skip=1; next }
+    $0 == end { skip=0; next }
+    !skip { print }
+  ' "$HOSTS_FILE" > "$tmpdir/hosts"
+else
+  : > "$tmpdir/hosts"
+fi
+
+{
+  cat "$tmpdir/hosts"
+  echo "$MARKER_START"
+  for ip in $IPS; do
+    for name in $NAMES; do
+      echo "$ip $name"
+    done
+  done
+  echo "$MARKER_END"
+} > "$tmpdir/next"
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Re-run with sudo so the helper can update $HOSTS_FILE." >&2
+  exit 1
+fi
+
+cp "$tmpdir/next" "$HOSTS_FILE"
+echo "Hearthwell hostnames now resolve on this machine only."
+echo "Open the unlock URL from the Backfire dashboard next."
+`;
+}
+
+export async function handleHostsHelper(request: Request, env: AppEnv): Promise<Response> {
+  const authed = await requireUser(request, env);
+  if (authed instanceof Response) {
+    return authed;
+  }
+  const url = new URL(request.url);
+  const os = (url.searchParams.get("os") ?? "").toLowerCase();
+  const local = localFlag(request);
+  if (os === "windows") {
+    return new Response(windowsScript(local), {
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "content-disposition": 'attachment; filename="backfire-hosts.ps1"',
+        "cache-control": "no-store",
+      },
+    });
+  }
+  if (os === "macos" || os === "linux" || os === "unix") {
+    return new Response(unixScript(local), {
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "content-disposition": 'attachment; filename="backfire-hosts.sh"',
+        "cache-control": "no-store",
+      },
+    });
+  }
+  return jsonError("Choose os=windows, os=macos, or os=linux", 400);
+}
+
+export function hostsInstructions(local: boolean): {
+  local: boolean;
+  hostnames: string[];
+  windows: string;
+  unix: string;
+} {
+  const target = local ? "127.0.0.1" : "the current backfire.app address";
+  return {
+    local,
+    hostnames: HOSTNAMES,
+    windows: `Open PowerShell as Administrator, then run the downloaded backfire-hosts.ps1. It maps ${HOSTNAMES.join(", ")} to ${target}.`,
+    unix: `Run sudo bash backfire-hosts.sh after download. It maps ${HOSTNAMES.join(", ")} to ${target}.`,
+  };
+}
