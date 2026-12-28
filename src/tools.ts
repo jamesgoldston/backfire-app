@@ -1,12 +1,20 @@
 import type { BaitToolCatalogItem } from "./types";
 
 export const FAKE_INSTITUTION_TOOL_ID = "fake-institution";
+export const BAIT_WEBMAIL_TOOL_ID = "bait-webmail";
+export const BAIT_SUPPORT_TOOL_ID = "bait-support";
 
 export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
   {
     id: FAKE_INSTITUTION_TOOL_ID,
     name: "Fake institution",
-    summary: "Token-gated fictional credit union portal. Hearthwell Credit Union is the first template.",
+    summary: "Token-gated fictional portals for Hearthwell Credit Union, Coppervale Credit Union, and Wispwell Bank.",
+    availability: "available",
+  },
+  {
+    id: "bait-sites",
+    name: "Bait sites",
+    summary: "Token-gated fictional member inbox and support desk on the session institution zone.",
     availability: "available",
   },
   {

@@ -1,8 +1,15 @@
 import { exports } from "cloudflare:workers";
 
 export const DASHBOARD_ORIGIN = "https://backfire.app";
-export const PORTAL_ORIGIN = "https://online.hearthwellcu.com";
+export const PORTAL_ORIGIN = "https://hearthwellcu.com";
 export const PORTAL_APEX_ORIGIN = "https://hearthwellcu.com";
+export const PORTAL_WWW_ORIGIN = "https://www.hearthwellcu.com";
+export const COPPERVALE_ORIGIN = "https://coppervalecu.com";
+export const WISPWELL_ORIGIN = "https://wispwellbank.com";
+export const HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwellcu.com";
+export const HEARTHWELL_HELP_ORIGIN = "https://help.hearthwellcu.com";
+export const COPPERVALE_MAIL_ORIGIN = "https://mail.coppervalecu.com";
+export const WISPWELL_HELP_ORIGIN = "https://help.wispwellbank.com";
 export const TEST_PASSWORD = "password-12";
 
 let ipCounter = 1;
@@ -70,7 +77,10 @@ export async function signup(email: string, ip = nextIp()): Promise<{ cookie: st
   return { cookie: `bf_session=${token}`, userId: data.user.userId };
 }
 
-export async function createSession(cookie: string): Promise<{
+export async function createSession(
+  cookie: string,
+  institutionId = "hearthwell",
+): Promise<{
   sessionId: string;
   unlockToken: string;
   unlockUrl: string;
@@ -78,7 +88,7 @@ export async function createSession(cookie: string): Promise<{
   const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions`, {
     method: "POST",
     cookie,
-    body: { institutionId: "hearthwell" },
+    body: { institutionId },
   });
   if (response.status !== 201) {
     throw new Error(`create session failed: ${response.status} ${await response.text()}`);
@@ -124,8 +134,12 @@ export async function portalGet(path: string, cookie?: string, origin = PORTAL_O
   return workerFetch(`${origin}${path}`, { headers, redirect: "manual" });
 }
 
-export async function portalLogin(cookie: string, memberNumber: string): Promise<Response> {
-  return workerFetch(`${PORTAL_ORIGIN}/login`, {
+export async function portalLogin(
+  cookie: string,
+  memberNumber: string,
+  origin = PORTAL_ORIGIN,
+): Promise<Response> {
+  return workerFetch(`${origin}/login`, {
     method: "POST",
     redirect: "manual",
     headers: {
@@ -174,7 +188,7 @@ export async function expectBlank404(response: Response): Promise<void> {
   if (response.headers.get("x-robots-tag") !== "noindex") {
     throw new Error("expected X-Robots-Tag: noindex");
   }
-  if (/hearthwell|backfire|sign in/i.test(body)) {
+  if (/hearthwell|coppervale|wispwell|backfire|sign in|inbox/i.test(body)) {
     throw new Error("blank 404 leaked institution or dashboard branding");
   }
 }

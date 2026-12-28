@@ -1,74 +1,35 @@
 import { escapeHtml, formatDate, formatUsd } from "../html";
-import { HEARTHWELL } from "../institutions";
+import { HEARTHWELL, type Institution } from "../institutions";
 import type { BaitLedger, LedgerAccount } from "../types";
 
-const MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1B4332"/><path d="M8 22V14.5L16 8l8 6.5V22H8z" fill="#F6F1E8"/><path d="M13 22v-5h6v5" fill="#B85C38"/></svg>`;
+type PortalTheme = {
+  mark: string;
+  css: string;
+  tagline: string;
+  loginHint: string;
+  layout: "rail" | "top";
+};
 
-function portalCss(): string {
+const HEARTHWELL_MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1B4332"/><path d="M8 22V14.5L16 8l8 6.5V22H8z" fill="#F6F1E8"/><path d="M13 22v-5h6v5" fill="#B85C38"/></svg>`;
+const COPPERVALE_MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#1F4E5F"/><path d="M6 22c4-8 8-12 10-12s6 4 10 12" fill="none" stroke="#E8C4A8" stroke-width="2.4"/><circle cx="16" cy="13" r="3.2" fill="#C46B3A"/></svg>`;
+const WISPWELL_MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4" fill="#1B2A4A"/><path d="M8 20c2.5-6 5-9 8-9s5.5 3 8 9" fill="none" stroke="#C4A35A" stroke-width="2"/><path d="M11 22h10" stroke="#E8EEF5" stroke-width="2"/></svg>`;
+
+function sharedCss(): string {
   return `
-    :root {
-      --ink: #243028;
-      --body: #3d4a42;
-      --muted: #5c6b62;
-      --line: #e4ddd2;
-      --paper: #f6f1e8;
-      --card: #fffdf9;
-      --pine: #1b4332;
-      --clay: #b85c38;
-      --ok: #1f7a4d;
-      --err: #9b2c2c;
-      --warn: #9a6700;
-      --shadow: 0 8px 24px rgba(36, 48, 40, 0.08);
-      --radius: 12px;
-      --space-1: 4px;
-      --space-2: 8px;
-      --space-3: 16px;
-      --space-4: 24px;
-      --space-5: 32px;
-      --space-6: 40px;
-    }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
     body {
       font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       font-size: 16px;
       line-height: 1.55;
-      color: var(--body);
-      background: var(--paper);
     }
-    a { color: var(--pine); }
-    .shell { min-height: 100vh; display: grid; grid-template-columns: 240px 1fr; }
-    .rail {
-      background: var(--pine);
-      color: #f6f1e8;
-      padding: var(--space-4) var(--space-3);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-    .brand { display: flex; align-items: center; gap: 12px; color: #f6f1e8; text-decoration: none; }
-    .brand strong { font-size: 16px; line-height: 1.25; font-weight: 600; }
-    .brand span { display: block; font-size: 12px; color: #d5e4db; font-weight: 400; }
     .mark { width: 32px; height: 32px; flex: none; }
-    nav { display: flex; flex-direction: column; gap: 4px; }
-    nav a {
-      color: #e7f0ea;
-      text-decoration: none;
-      padding: 12px;
-      border-radius: 8px;
-      font-weight: 500;
-    }
-    nav a[aria-current="page"] { background: rgba(246, 241, 232, 0.14); color: #fff; font-weight: 600; }
-    .rail form { margin-top: auto; }
-    .main { padding: var(--space-5) var(--space-5) 64px; max-width: 960px; }
-    h1 { margin: 0 0 8px; color: var(--ink); font-size: 28px; line-height: 1.25; font-weight: 700; }
-    h2 { margin: 0 0 16px; color: var(--ink); font-size: 20px; line-height: 1.3; font-weight: 600; }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; font-weight: 700; }
+    h2 { margin: 0 0 16px; font-size: 20px; line-height: 1.3; font-weight: 600; }
     p { margin: 0 0 16px; max-width: 68ch; }
-    .muted { color: var(--muted); }
-    .kicker { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .kicker { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
     .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 24px 0; }
     .card {
-      background: var(--card);
       border-radius: var(--radius);
       box-shadow: var(--shadow);
       padding: 24px;
@@ -76,15 +37,13 @@ function portalCss(): string {
       flex-direction: column;
       min-height: 160px;
     }
-    .card .value { margin: 8px 0 4px; color: var(--ink); font-size: 32px; line-height: 1.2; font-weight: 700; }
-    .card .meta { color: var(--muted); font-size: 14px; }
+    .card .value { margin: 8px 0 4px; font-size: 32px; line-height: 1.2; font-weight: 700; }
+    .card .meta { font-size: 14px; }
     .card .go { margin-top: auto; padding-top: 16px; }
-    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
-    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-size: 13px; color: var(--muted); font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+    th, td { padding: 12px 16px; text-align: left; vertical-align: top; }
+    th { font-size: 13px; font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .amount-pos { color: var(--ok); font-weight: 600; }
-    .amount-neg { color: var(--ink); font-weight: 600; }
     .chip {
       display: inline-flex; align-items: center; gap: 6px;
       border-radius: 999px; padding: 4px 8px; font-size: 13px; font-weight: 600;
@@ -92,89 +51,239 @@ function portalCss(): string {
     .chip-ok { background: #e5f6ec; color: #146c43; }
     .chip-warn { background: #fff4d6; color: #7a5200; }
     .chip-err { background: #fde8e8; color: #9b2c2c; }
-    label { display: block; margin: 0 0 16px; color: var(--ink); font-weight: 600; }
+    label { display: block; margin: 0 0 16px; font-weight: 600; }
     label span { display: block; margin-bottom: 8px; }
     input, select {
       width: 100%; max-width: 360px; height: 44px; padding: 0 12px;
-      border: 1px solid #cfc6b8; border-radius: 8px; font: inherit; color: var(--ink); background: #fff;
+      border-radius: 8px; font: inherit; background: #fff;
     }
-    input:focus, select:focus, button:focus { outline: 3px solid rgba(27, 67, 50, 0.28); outline-offset: 2px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
       min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0;
       font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
     }
-    .btn-primary { background: var(--clay); color: #fff; }
-    .btn-secondary { background: transparent; color: var(--pine); border: 1px solid #c5d5cb; }
-    .btn-quiet { background: transparent; color: #d5e4db; border: 0; padding: 0; min-height: 44px; }
-    .error { color: var(--err); font-weight: 600; }
+    .error { font-weight: 600; }
     .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-    .login-card { width: min(420px, 100%); background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 32px; }
+    .login-card { width: min(420px, 100%); border-radius: 16px; box-shadow: var(--shadow); padding: 32px; }
     .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
     .password-row { display: flex; gap: 8px; align-items: center; max-width: 360px; }
     .password-row input { flex: 1; }
-    .note { background: #fff; border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+    .note { border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
     @media (max-width: 800px) {
       .shell { grid-template-columns: 1fr; }
       .rail { flex-direction: row; flex-wrap: wrap; align-items: center; }
       nav { flex-direction: row; flex-wrap: wrap; }
       .main { padding: 24px 16px 80px; }
       .cards { grid-template-columns: 1fr; }
+      .topbar { flex-wrap: wrap; }
     }
   `;
 }
 
-function layout(title: string, current: string, memberName: string, body: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head>
+function hearthwellCss(): string {
+  return `
+    :root {
+      --ink: #243028; --body: #3d4a42; --muted: #5c6b62; --line: #e4ddd2;
+      --paper: #f6f1e8; --card: #fffdf9; --brand: #1b4332; --accent: #b85c38;
+      --ok: #1f7a4d; --err: #9b2c2c; --shadow: 0 8px 24px rgba(36, 48, 40, 0.08); --radius: 12px;
+    }
+    body { color: var(--body); background: var(--paper); }
+    a { color: var(--brand); }
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 240px 1fr; }
+    .rail { background: var(--brand); color: #f6f1e8; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; color: #f6f1e8; text-decoration: none; }
+    .brand strong { font-size: 16px; line-height: 1.25; font-weight: 600; }
+    .brand span { display: block; font-size: 12px; color: #d5e4db; font-weight: 400; }
+    nav { display: flex; flex-direction: column; gap: 4px; }
+    nav a { color: #e7f0ea; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: 500; }
+    nav a[aria-current="page"] { background: rgba(246, 241, 232, 0.14); color: #fff; font-weight: 600; }
+    .rail form { margin-top: auto; }
+    .main { padding: 32px 32px 64px; max-width: 960px; }
+    h1, h2, label, .card .value { color: var(--ink); }
+    .muted, .kicker, .card .meta, th { color: var(--muted); }
+    .card, table, .login-card, .note { background: var(--card); }
+    th, td { border-bottom: 1px solid var(--line); }
+    .amount-pos { color: var(--ok); font-weight: 600; }
+    .amount-neg { color: var(--ink); font-weight: 600; }
+    input, select { border: 1px solid #cfc6b8; color: var(--ink); }
+    input:focus, select:focus, button:focus { outline: 3px solid rgba(27, 67, 50, 0.28); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: transparent; color: var(--brand); border: 1px solid #c5d5cb; }
+    .btn-quiet { background: transparent; color: #d5e4db; border: 0; padding: 0; min-height: 44px; }
+    .error { color: var(--err); }
+  `;
+}
+
+function coppervaleCss(): string {
+  return `
+    :root {
+      --ink: #1d2a30; --body: #3b4a50; --muted: #5b6b70; --line: #e4d5c8;
+      --paper: #f7f1ea; --card: #fffaf6; --brand: #1f4e5f; --accent: #c46b3a;
+      --ok: #1f7a4d; --err: #9b2c2c; --shadow: 0 8px 24px rgba(31, 78, 95, 0.10); --radius: 10px;
+    }
+    body { color: var(--body); background: var(--paper); }
+    a { color: var(--brand); }
+    .shell { min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex; align-items: center; gap: 24px; padding: 16px 24px;
+      background: var(--brand); color: #f7f1ea;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; color: #f7f1ea; text-decoration: none; }
+    .brand strong { font-size: 16px; line-height: 1.25; font-weight: 600; }
+    .brand span { display: block; font-size: 12px; color: #d5e4e8; font-weight: 400; }
+    nav { display: flex; gap: 8px; flex: 1; }
+    nav a { color: #e7f0f2; text-decoration: none; padding: 12px; border-radius: 8px; font-weight: 500; }
+    nav a[aria-current="page"] { background: rgba(247, 241, 234, 0.16); color: #fff; font-weight: 600; }
+    .main { padding: 32px 24px 64px; max-width: 960px; width: 100%; margin: 0 auto; }
+    h1, h2, label, .card .value { color: var(--ink); }
+    .muted, .kicker, .card .meta, th { color: var(--muted); }
+    .card, table, .login-card, .note { background: var(--card); }
+    th, td { border-bottom: 1px solid var(--line); }
+    .amount-pos { color: var(--ok); font-weight: 600; }
+    .amount-neg { color: var(--ink); font-weight: 600; }
+    input, select { border: 1px solid #d3c0b0; color: var(--ink); }
+    input:focus, select:focus, button:focus { outline: 3px solid rgba(196, 107, 58, 0.28); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: transparent; color: var(--brand); border: 1px solid #b7c9ce; }
+    .btn-quiet { background: transparent; color: #f7f1ea; border: 0; padding: 0; min-height: 44px; }
+    .error { color: var(--err); }
+    @media (max-width: 800px) {
+      .topbar { gap: 12px; padding: 16px; }
+      .topbar .brand { flex: 1; min-width: 0; }
+      .topbar form { margin-left: auto; }
+      .topbar nav { order: 3; flex: 1 0 100%; }
+    }
+  `;
+}
+
+function wispwellCss(): string {
+  return `
+    :root {
+      --ink: #152033; --body: #334155; --muted: #5b6b82; --line: #d7deea;
+      --paper: #eef2f7; --card: #ffffff; --brand: #1b2a4a; --accent: #c4a35a;
+      --ok: #1f7a4d; --err: #9b2c2c; --shadow: 0 8px 24px rgba(27, 42, 74, 0.10); --radius: 8px;
+    }
+    body { color: var(--body); background: var(--paper); }
+    a { color: var(--brand); }
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 260px 1fr; }
+    .rail { background: #12203a; color: #e8eef5; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; color: #e8eef5; text-decoration: none; }
+    .brand strong { font-size: 16px; line-height: 1.25; font-weight: 600; }
+    .brand span { display: block; font-size: 12px; color: #c4a35a; font-weight: 400; }
+    nav { display: flex; flex-direction: column; gap: 4px; }
+    nav a { color: #d7deea; text-decoration: none; padding: 12px; border-radius: 6px; font-weight: 500; }
+    nav a[aria-current="page"] { background: rgba(196, 163, 90, 0.18); color: #fff; font-weight: 600; }
+    .rail form { margin-top: auto; }
+    .main { padding: 32px 32px 64px; max-width: 980px; }
+    h1, h2, label, .card .value { color: var(--ink); }
+    .muted, .kicker, .card .meta, th { color: var(--muted); }
+    .card, table, .login-card, .note { background: var(--card); }
+    th, td { border-bottom: 1px solid var(--line); }
+    .amount-pos { color: var(--ok); font-weight: 600; }
+    .amount-neg { color: var(--ink); font-weight: 600; }
+    input, select { border: 1px solid #c5d0e0; color: var(--ink); }
+    input:focus, select:focus, button:focus { outline: 3px solid rgba(27, 42, 74, 0.28); outline-offset: 2px; }
+    .btn-primary { background: var(--accent); color: #152033; }
+    .btn-secondary { background: transparent; color: var(--brand); border: 1px solid #c5d0e0; }
+    .btn-quiet { background: transparent; color: #d7deea; border: 0; padding: 0; min-height: 44px; }
+    .error { color: var(--err); }
+    .gold-rule { height: 4px; background: #c4a35a; }
+  `;
+}
+
+function themeFor(institution: Institution): PortalTheme {
+  if (institution.id === "coppervale") {
+    return {
+      mark: COPPERVALE_MARK,
+      css: coppervaleCss(),
+      tagline: "Valley member banking",
+      loginHint: "Use the member number from your Coppervale welcome packet.",
+      layout: "top",
+    };
+  }
+  if (institution.id === "wispwell") {
+    return {
+      mark: WISPWELL_MARK,
+      css: wispwellCss(),
+      tagline: "Personal banking",
+      loginHint: "Use the customer number from your Wispwell welcome letter.",
+      layout: "rail",
+    };
+  }
+  return {
+    mark: HEARTHWELL_MARK,
+    css: hearthwellCss(),
+    tagline: "Member banking",
+    loginHint: "Use the member number from your Hearthwell welcome packet.",
+    layout: "rail",
+  };
+}
+
+function head(title: string, institution: Institution, theme: PortalTheme): string {
+  return `<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>${escapeHtml(title)} · ${escapeHtml(HEARTHWELL.name)}</title>
+  <title>${escapeHtml(title)} · ${escapeHtml(institution.name)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>${portalCss()}</style>
-</head>
-<body>
-  <div class="shell">
-    <aside class="rail">
-      <a class="brand" href="/accounts">${MARK}<span><strong>${escapeHtml(HEARTHWELL.name)}</strong><span>Member banking</span></span></a>
-      <nav>
+  <style>${sharedCss()}${theme.css}</style>
+</head>`;
+}
+
+function passwordToggleScript(): string {
+  return `<script>
+    const toggle = document.getElementById("toggle");
+    const password = document.getElementById("password");
+    toggle.addEventListener("click", function () {
+      const hidden = password.getAttribute("type") === "password";
+      password.setAttribute("type", hidden ? "text" : "password");
+      toggle.textContent = hidden ? "Hide" : "Show";
+    });
+  </script>`;
+}
+
+function layout(
+  institution: Institution,
+  title: string,
+  current: string,
+  memberName: string,
+  body: string,
+): string {
+  const theme = themeFor(institution);
+  const nav = `<nav>
         <a href="/accounts" ${current === "accounts" ? 'aria-current="page"' : ""}>Accounts</a>
         <a href="/transfer" ${current === "transfer" ? 'aria-current="page"' : ""}>Move money</a>
-      </nav>
-      <form method="post" action="/logout">
-        <button class="btn btn-quiet" type="submit">Sign out ${escapeHtml(memberName)}</button>
-      </form>
-    </aside>
-    <main class="main">${body}</main>
-  </div>
+      </nav>`;
+  const brand = `<a class="brand" href="/accounts">${theme.mark}<span><strong>${escapeHtml(institution.name)}</strong><span>${escapeHtml(theme.tagline)}</span></span></a>`;
+  const signOut = `<form method="post" action="/logout"><button class="btn btn-quiet" type="submit">Sign out ${escapeHtml(memberName)}</button></form>`;
+  const chrome =
+    theme.layout === "top"
+      ? `<header class="topbar">${brand}${nav}${signOut}</header><main class="main">${body}</main>`
+      : `${institution.id === "wispwell" ? '<div class="gold-rule"></div>' : ""}<div class="shell"><aside class="rail">${brand}${nav}${signOut}</aside><main class="main">${body}</main></div>`;
+  return `<!doctype html>
+<html lang="en">
+${head(title, institution, theme)}
+<body>
+  ${theme.layout === "top" ? `<div class="shell">${chrome}</div>` : chrome}
 </body>
 </html>`;
 }
 
-export function portalLoginHtml(error?: string): string {
+export function portalLoginHtml(institution: Institution = HEARTHWELL, error?: string): string {
+  const theme = themeFor(institution);
+  const signInLabel = institution.kind === "bank" ? "Customer sign in" : "Member sign in";
   return `<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>Sign in · ${escapeHtml(HEARTHWELL.name)}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>${portalCss()}</style>
-</head>
+${head("Sign in", institution, theme)}
 <body>
   <div class="login-wrap">
     <form class="login-card" method="post" action="/login">
-      <div class="login-brand">${MARK}<div><strong>${escapeHtml(HEARTHWELL.name)}</strong><div class="muted">Member sign in</div></div></div>
+      <div class="login-brand">${theme.mark}<div><strong>${escapeHtml(institution.name)}</strong><div class="muted">${escapeHtml(signInLabel)}</div></div></div>
       <h1>Welcome back</h1>
-      <p class="muted">Use the member number from your Hearthwell welcome packet.</p>
-      <label><span>Member number</span><input name="memberNumber" autocomplete="username" required></label>
+      <p class="muted">${escapeHtml(theme.loginHint)}</p>
+      <label><span>${escapeHtml(institution.idLabel)}</span><input name="memberNumber" autocomplete="username" required></label>
       <label><span>Password</span>
         <span class="password-row">
           <input id="password" name="password" type="password" autocomplete="current-password" required>
@@ -185,15 +294,7 @@ export function portalLoginHtml(error?: string): string {
       <button class="btn btn-primary" type="submit">Sign in</button>
     </form>
   </div>
-  <script>
-    const toggle = document.getElementById("toggle");
-    const password = document.getElementById("password");
-    toggle.addEventListener("click", function () {
-      const hidden = password.getAttribute("type") === "password";
-      password.setAttribute("type", hidden ? "text" : "password");
-      toggle.textContent = hidden ? "Hide" : "Show";
-    });
-  </script>
+  ${passwordToggleScript()}
 </body>
 </html>`;
 }
@@ -208,26 +309,31 @@ function accountCard(account: LedgerAccount): string {
   </article>`;
 }
 
-export function portalAccountsHtml(ledger: BaitLedger): string {
+export function portalAccountsHtml(institution: Institution, ledger: BaitLedger): string {
   const total = ledger.accounts.reduce((sum, account) => sum + account.balanceCents, 0);
   const cards = ledger.accounts.map(accountCard).join("");
   return layout(
+    institution,
     "Accounts",
     "accounts",
     ledger.member.displayName,
     `<p class="kicker">Signed in as ${escapeHtml(ledger.member.displayName)}</p>
      <h1>Your accounts</h1>
-     <p class="muted">Member ${escapeHtml(ledger.member.memberNumber)}</p>
+     <p class="muted">${escapeHtml(institution.idLabel.replace(" number", ""))} ${escapeHtml(ledger.member.memberNumber)}</p>
      <article class="card" style="max-width:360px;margin-bottom:24px">
        <div class="kicker">Total available</div>
        <div class="value">${escapeHtml(formatUsd(total))}</div>
-       <div class="meta">Across ${ledger.accounts.length} Hearthwell accounts</div>
+       <div class="meta">Across ${ledger.accounts.length} ${escapeHtml(institution.shortName)} accounts</div>
      </article>
      <div class="cards">${cards}</div>`,
   );
 }
 
-export function portalAccountHtml(ledger: BaitLedger, account: LedgerAccount): string {
+export function portalAccountHtml(
+  institution: Institution,
+  ledger: BaitLedger,
+  account: LedgerAccount,
+): string {
   const rows = ledger.transactions
     .filter((tx) => tx.accountId === account.accountId)
     .slice()
@@ -250,6 +356,7 @@ export function portalAccountHtml(ledger: BaitLedger, account: LedgerAccount): s
     .join("");
   const empty = `<tr><td colspan="4">No activity on this account yet.</td></tr>`;
   return layout(
+    institution,
     account.nickname,
     "accounts",
     ledger.member.displayName,
@@ -270,11 +377,12 @@ export function portalAccountHtml(ledger: BaitLedger, account: LedgerAccount): s
 }
 
 export function portalTransferHtml(
+  institution: Institution,
   ledger: BaitLedger,
   result?: string,
   values?: { accountId?: string; amount?: string; recipient?: string },
 ): string {
-  const selected = values?.accountId ?? "";
+  const selected = values?.accountId || ledger.accounts[0]?.accountId || "";
   const options = ledger.accounts
     .map(
       (account) =>
@@ -282,11 +390,12 @@ export function portalTransferHtml(
     )
     .join("");
   return layout(
+    institution,
     "Move money",
     "transfer",
     ledger.member.displayName,
     `<h1>Move money</h1>
-     <p class="muted">Transfers stay inside this Hearthwell session. Outside payments are not available.</p>
+     <p class="muted">Transfers stay inside this ${escapeHtml(institution.shortName)} session. Outside payments are not available.</p>
      ${result ? `<p class="note" role="status"><span class="chip chip-err">Could not complete</span> ${escapeHtml(result)}</p>` : ""}
      <form method="post" action="/transfer">
        <label><span>From account</span><select name="accountId">${options}</select></label>
@@ -297,11 +406,12 @@ export function portalTransferHtml(
   );
 }
 
-export function portalMissingHtml(): string {
+export function portalMissingHtml(institution: Institution = HEARTHWELL): string {
   return layout(
+    institution,
     "Page not found",
     "accounts",
-    "member",
+    institution.memberNoun,
     `<h1>That page is not in this session</h1>
      <p class="muted">The account or page you asked for is not available.</p>
      <p><a class="btn btn-primary" href="/accounts">Back to accounts</a></p>`,

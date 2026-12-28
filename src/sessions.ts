@@ -1,7 +1,12 @@
 import { hashToken, randomToken } from "./crypto";
 import { portalUnlockUrl } from "./html";
 import { json, jsonError, readJson, readString, SESSION_TTL_MS, sameOrigin } from "./http";
-import { getInstitution, HEARTHWELL, seedHearthwellLedger } from "./institutions";
+import {
+  getInstitution,
+  listInstitutions,
+  publicInstitution,
+  seedInstitutionLedger,
+} from "./institutions";
 import { requireUser } from "./auth";
 import { listSessionEvidence } from "./evidence";
 import { loadSessionPersonaKit } from "./persona";
@@ -170,7 +175,10 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     }
     const mappedMeta = await baitSession(env, mapped.sessionId).getMeta();
     if (mappedMeta?.status === "active") {
-      return jsonError("Hearthwell is already in use by an active session. Open or revoke that session first.", 409);
+      return jsonError(
+        `${institution.name} is already in use by an active session. Open or revoke that session first.`,
+        409,
+      );
     }
     await directory(env).unregisterSessionHostnames(mapped.sessionId);
   }
@@ -192,7 +200,9 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     unlockTokenHash,
     createdAt,
     expiresAt,
-    ledger: seedHearthwellLedger(createdAt),
+    ledger: seedInstitutionLedger(institution.id, createdAt),
+    mailHostname: institution.mailHostname,
+    helpHostname: institution.helpHostname,
   });
 
   await userAccount(env, authed.profile.userId).addSession({
@@ -229,14 +239,7 @@ export async function handleListInstitutions(request: Request, env: AppEnv): Pro
     return authed;
   }
   return json({
-    institutions: [
-      {
-        id: HEARTHWELL.id,
-        name: HEARTHWELL.name,
-        hostname: HEARTHWELL.primaryHostname,
-        hostnames: HEARTHWELL.hostnames,
-      },
-    ],
+    institutions: listInstitutions().map(publicInstitution),
   });
 }
 
@@ -292,7 +295,10 @@ export async function handleGetSession(
   return json({
     session: publicSession(owned.meta, {
       institutionName: institution?.name ?? owned.meta.institutionId,
+      hostname: institution?.primaryHostname ?? owned.meta.hostname,
       hostnames: institution?.hostnames ?? [owned.meta.hostname],
+      mailHostname: institution?.mailHostname ?? "",
+      helpHostname: institution?.helpHostname ?? "",
     }),
     ledger,
     persona: kit.persona,
@@ -396,7 +402,11 @@ export async function handleRemintUnlock(
   }
   return json(
     publicSession(meta, {
-      unlockUrl: portalUnlockUrl(request, owned.meta.hostname, unlockToken),
+      unlockUrl: portalUnlockUrl(
+        request,
+        getInstitution(owned.meta.institutionId)?.primaryHostname ?? owned.meta.hostname,
+        unlockToken,
+      ),
       unlockToken,
     }),
   );
