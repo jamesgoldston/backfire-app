@@ -147,6 +147,12 @@ function coppervaleCss(): string {
     .btn-secondary { background: transparent; color: var(--brand); border: 1px solid #b7c9ce; }
     .btn-quiet { background: transparent; color: #f7f1ea; border: 0; padding: 0; min-height: 44px; }
     .error { color: var(--err); }
+    @media (max-width: 800px) {
+      .topbar { gap: 12px; padding: 16px; }
+      .topbar .brand { flex: 1; min-width: 0; }
+      .topbar form { margin-left: auto; }
+      .topbar nav { order: 3; flex: 1 0 100%; }
+    }
   `;
 }
 
