@@ -7,142 +7,181 @@ export function dashboardHtml(): string {
   <title>Backfire console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Mona+Sans:wght@600&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --ink: #1c1917;
-      --body: #3f3f46;
-      --muted: #57534e;
-      --line: #e7e5e4;
-      --paper: #f5f5f4;
-      --card: #ffffff;
-      --brand: #c2410c;
-      --ok: #166534;
-      --err: #b91c1c;
-      --shadow: 0 8px 24px rgba(28, 25, 23, 0.08);
-      --radius: 12px;
+      --primary: #90CDFD;
+      --on-primary: #00344F;
+      --primary-container: #3B7CA8;
+      --secondary-container: #364B5D;
+      --on-secondary-container: #E6F2FF;
+      --success: #6DD58C;
+      --success-container: #0F522B;
+      --on-success-container: #B9F6CA;
+      --warning: #F8BC67;
+      --warning-container: #633F00;
+      --on-warning-container: #FFDDB4;
+      --error: #FFB4AB;
+      --error-container: #93000A;
+      --on-error-container: #FFDAD6;
+      --bg: #111417;
+      --on: #E1E2E6;
+      --low: #191C1F;
+      --container: #1D2023;
+      --high: #272A2D;
+      --highest: #323538;
+      --lowest: #0B0F11;
+      --variant: #C0C7CF;
+      --outline: #8A9199;
+      --line: #41484E;
       --sidebar: 240px;
+      --radius: 8px;
+      --radius-md: 12px;
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
+    html, body { margin: 0; }
     body {
-      margin: 0;
-      font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 16px;
-      line-height: 1.55;
-      color: var(--body);
-      background: var(--paper);
+      font-family: Commissioner, "Segoe UI", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--on);
+      background: var(--bg);
     }
+    h1, h2, .brand-name { font-family: "Mona Sans", Commissioner, sans-serif; font-weight: 600; color: var(--on); }
+    h1 { margin: 0 0 8px; font-size: 24px; line-height: 32px; letter-spacing: -0.25px; }
+    h2 { margin: 0 0 8px; font-size: 18px; line-height: 26px; }
+    p { margin: 0 0 16px; max-width: 68ch; }
+    .muted { color: var(--variant); }
+    .mono, .credential-value, .invite-code { font-family: "Red Hat Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    a { color: var(--primary); }
     .app { min-height: 100vh; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
     body.signed-out .app { grid-template-columns: minmax(0, 1fr); }
-    body.signed-out .sidebar, body.signed-out .nav-start { display: none; }
+    body.signed-out .sidebar, body.signed-out .mobile-bar { display: none; }
     .sidebar {
-      background: #1c1917; color: #f5f5f4; padding: 24px 16px;
-      display: flex; flex-direction: column; gap: 24px;
+      background: var(--low); border-right: 1px solid var(--line);
+      padding: 16px; display: flex; flex-direction: column; gap: 24px;
+      min-height: 100vh; height: 100vh; position: sticky; top: 0; overflow: auto;
     }
-    .sidebar .brand { color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; }
-    .sidebar nav { display: flex; flex-direction: column; gap: 8px; }
-    .sidebar .nav-btn {
-      display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px;
-      border: 0; border-radius: 8px; background: transparent; color: #e7e5e4;
-      font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+    .brand { display: flex; align-items: center; gap: 12px; color: var(--on); text-decoration: none; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--primary-container); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; flex: none;
     }
-    .sidebar .nav-btn[aria-current="page"] { background: rgba(194, 65, 12, 0.28); color: #fff; font-weight: 600; }
+    .brand-name { font-size: 18px; line-height: 26px; }
+    .brand-host { display: block; font-family: "Red Hat Mono", monospace; font-size: 12px; color: var(--outline); }
+    .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-label { padding: 16px 12px 8px; color: var(--outline); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; }
+    .nav-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 8px;
+      background: transparent; color: var(--variant); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+    }
+    .nav-btn:hover { background: var(--high); color: var(--on); }
+    .nav-btn[aria-current="page"] { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
+    .nav-count { min-width: 24px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--highest); color: var(--on); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+    .sidebar-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+    .who-chip { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .who-chip .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #logout-side { width: 100%; white-space: nowrap; }
+    .nav-scrim { display: none; }
+    .avatar { width: 36px; height: 36px; border-radius: 999px; background: var(--secondary-container); color: var(--on-secondary-container); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
     .workspace { min-width: 0; display: flex; flex-direction: column; }
-    header.topbar {
-      display: flex; justify-content: space-between; align-items: center; gap: 16px;
-      padding: 16px 32px; background: var(--card); border-bottom: 1px solid var(--line);
+    header.topbar, .mobile-bar {
+      display: none; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 12px 16px; background: var(--low); border-bottom: 1px solid var(--line);
     }
-    header.topbar strong { color: var(--ink); font-size: 18px; }
-    body.signed-in header.topbar .brand-inline { display: none; }
-    main { width: 100%; padding: 32px 32px 72px; }
-    h1 { margin: 0 0 8px; color: var(--ink); font-size: 28px; line-height: 1.25; }
-    h2 { margin: 0 0 8px; color: var(--ink); font-size: 20px; line-height: 1.3; }
-    p { margin: 0 0 16px; max-width: 68ch; }
-    .muted { color: var(--muted); }
-    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; min-width: 0; }
+    body.signed-out header.topbar { display: flex; }
+    main { width: 100%; padding: 24px 24px 72px; }
+    .card { background: var(--container); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 16px; min-width: 0; }
     .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
     .stack > * { min-width: 0; }
-    .split { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: 24px; align-items: start; }
+    .split { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 460px); gap: 32px; align-items: center; min-height: calc(100vh - 96px); }
     .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
     .page-head .copy { min-width: 0; }
     .home-grid, .session-grid, .start-grid, .admin-grid, .pair-grid {
-      display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr); gap: 24px; align-items: start;
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start;
     }
-    .start-grid { grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr); }
+    .session-grid, .start-grid, .admin-grid, .pair-grid {
+      grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
+    }
+    .start-grid { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr); }
     .session-grid { grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); }
     .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .metric .label { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-    .metric .value { color: var(--ink); font-size: 32px; line-height: 1.2; font-weight: 700; margin-top: 8px; }
-    label { display: block; margin: 0 0 16px; color: var(--ink); font-weight: 600; }
+    .metric .label { color: var(--variant); font-size: 13px; font-weight: 500; }
+    .metric .value { color: var(--on); font-family: "Mona Sans", Commissioner, sans-serif; font-size: 36px; line-height: 44px; font-weight: 600; margin-top: 8px; }
+    label { display: block; margin: 0 0 16px; color: var(--on); font-weight: 500; }
     label span { display: block; margin-bottom: 8px; }
     input, select, textarea {
       width: 100%; padding: 0 12px;
-      border: 1px solid #d6d3d1; border-radius: 8px; font: inherit; color: var(--ink); background: #fff;
+      border: 1px solid var(--line); border-radius: 6px; font: inherit; color: var(--on); background: var(--lowest);
     }
     input, select { height: 44px; }
     input[type="file"] { height: auto; padding: 8px 12px; }
     textarea { min-height: 96px; padding: 12px; resize: vertical; }
-    input:focus, select:focus, textarea:focus, button:focus, a:focus { outline: 3px solid rgba(194, 65, 12, 0.28); outline-offset: 2px; }
-    input[aria-invalid="true"] { border-color: var(--err); }
+    input:focus, select:focus, textarea:focus, button:focus, a:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
+    input[aria-invalid="true"] { border-color: var(--error); }
     .password-row { display: flex; gap: 8px; align-items: center; }
     .password-row input { flex: 1; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
-      min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0;
+      min-height: 40px; padding: 0 16px; border-radius: 8px; border: 0;
       font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
     }
-    .btn-primary { background: var(--brand); color: #fff; }
-    .btn-secondary { background: #fff; color: var(--ink); border: 1px solid #d6d3d1; }
-    .btn-danger { background: var(--err); color: #fff; }
-    .btn-quiet { background: transparent; color: var(--muted); border: 0; padding: 0 8px; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
+    .btn-secondary { background: var(--high); color: var(--on); border: 1px solid var(--line); }
+    .btn-danger { background: var(--error-container); color: var(--on-error-container); }
+    .btn-quiet { background: transparent; color: var(--variant); border: 0; padding: 0 8px; }
     .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
-    .hint { display: block; margin-top: 8px; color: var(--muted); font-weight: 400; }
-    .error { color: var(--err); font-weight: 600; }
-    .ok { color: var(--ok); font-weight: 600; }
+    .hint { display: block; margin-top: 8px; color: var(--variant); font-weight: 400; }
+    .error { color: var(--error); font-weight: 600; }
+    .ok { color: var(--success); font-weight: 600; }
     table { width: 100%; border-collapse: collapse; }
     .table-scroll { width: 100%; overflow-x: auto; }
-    th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
     .user-table { min-width: 0; }
     .user-table td.num, .user-table th.num, .user-table .btn { white-space: nowrap; }
     .session-table td.num, .session-table .btn { white-space: nowrap; }
-    .session-table td.row-actions { width: 1%; }
+    .session-table td.row-actions { width: 1%; white-space: nowrap; }
+    .session-table .chip { white-space: nowrap; }
     .cell-label { display: none; }
-    .invite-code { font-size: 16px; font-weight: 600; color: var(--ink); word-break: break-all; }
-    th { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .invite-code { font-size: 16px; font-weight: 600; color: var(--on); word-break: break-all; }
+    th { color: var(--variant); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
     .evidence-table td.file, .evidence-table th.file { min-width: 120px; overflow-wrap: break-word; }
     .evidence-table td.nowrap, .evidence-table th.nowrap { white-space: nowrap; }
     .evidence-table .file-when { display: none; }
-    .chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 8px; font-size: 13px; font-weight: 600; }
-    .chip-ok { background: #dcfce7; color: #166534; }
-    .chip-warn { background: #fef3c7; color: #92400e; }
-    .chip-err { background: #fee2e2; color: #991b1b; }
-    .chip-muted { background: #f5f5f4; color: #44403c; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; width: max-content; max-width: 100%; }
+    .chip-ok { background: var(--success-container); color: var(--on-success-container); }
+    .chip-warn { background: var(--warning-container); color: var(--on-warning-container); }
+    .chip-err { background: var(--error-container); color: var(--on-error-container); }
+    .chip-muted { background: var(--highest); color: var(--variant); }
     .choice {
-      display: block; width: 100%; text-align: left; padding: 16px; border-radius: 12px;
-      border: 1px solid #d6d3d1; background: #fff; cursor: pointer; font: inherit;
+      display: block; width: 100%; min-width: 0; text-align: left; padding: 16px; border-radius: 12px;
+      border: 1px solid var(--line); background: var(--low); cursor: pointer; font: inherit; color: var(--on);
+      overflow-wrap: break-word;
     }
-    .choice[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.16); }
-    .choice[disabled] { cursor: not-allowed; background: #fafaf9; }
-    .check { display: flex; gap: 12px; align-items: flex-start; font-weight: 600; color: var(--ink); }
+    .choice .mono { font-size: 12px; }
+    .choice[aria-pressed="true"] { border-color: var(--primary); background: var(--secondary-container); }
+    .choice[disabled] { cursor: not-allowed; opacity: 0.7; }
+    .check { display: flex; gap: 12px; align-items: flex-start; font-weight: 600; color: var(--on); }
     .check input { width: 20px; height: 20px; margin-top: 4px; }
     .sms-log { list-style: none; margin: 0 0 16px; padding: 0; }
     .sms-log li { padding: 12px 0; border-bottom: 1px solid var(--line); }
     .sms-log li:last-child { border-bottom: 0; }
     .catalog { display: grid; grid-template-columns: 1fr; gap: 16px; }
-    .tool-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
-    .tool-card strong { display: block; color: var(--ink); margin-bottom: 8px; }
+    .tool-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--low); }
+    .tool-card strong { display: block; color: var(--on); margin-bottom: 8px; }
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     .grow { flex: 1; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .bank-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .field-short { max-width: 240px; }
     .doc-table td.file, .doc-table th.file { min-width: 160px; overflow-wrap: anywhere; }
     .doc-table td.action, .doc-table th.action { white-space: nowrap; }
     .doc-table .file-mark { display: none; }
-    a { color: var(--brand); }
-    .credential-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; color: var(--ink); word-break: break-all; }
+    .credential-value { font-size: 14px; color: var(--on); word-break: break-all; }
     .tx-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
     .account-row { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 8px; margin-bottom: 8px; }
     .confirm { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
@@ -152,15 +191,26 @@ export function dashboardHtml(): string {
     .timeline { list-style: none; margin: 0; padding: 0; }
     .timeline li { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
     .timeline li:last-child { border-bottom: 0; }
-    code { font-size: 14px; }
-    .auth-wrap { max-width: 1080px; margin: 0 auto; }
+    code { font-size: 13px; font-family: "Red Hat Mono", monospace; }
+    .auth-wrap { max-width: 1120px; margin: 0 auto; }
+    .auth-points { display: grid; gap: 16px; }
+    .auth-point { display: grid; grid-template-columns: 40px 1fr; gap: 12px; }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--lowest); margin-bottom: 24px; }
+    .auth-tabs button { min-height: 40px; border: 0; border-radius: 6px; background: transparent; color: var(--variant); font: inherit; font-weight: 600; cursor: pointer; }
+    .auth-tabs button[aria-selected="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+    .inbox-list { display: grid; gap: 12px; }
+    .inbox-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--container); cursor: pointer; text-align: left; color: inherit; font: inherit; width: 100%; }
+    .inbox-item .chip { align-self: start; }
+    .inbox-item[aria-current="true"] { border-color: var(--primary); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     @media (max-width: 960px) {
       .app { grid-template-columns: minmax(0, 1fr); }
-      .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 16px; }
-      .sidebar nav { flex-direction: row; flex-wrap: wrap; }
-      .home-grid, .session-grid, .start-grid, .admin-grid, .pair-grid, .split, .metrics, .grid-2, .tx-row, .account-row, .timeline li { grid-template-columns: 1fr; }
+      .sidebar { display: none; min-height: 0; }
+      body.nav-open .sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: min(280px, 86vw); height: 100vh; z-index: 20; }
+      body.nav-open .nav-scrim { display: block; position: fixed; inset: 0; background: rgba(11, 15, 17, 0.64); z-index: 15; border: 0; padding: 0; }
+      body.signed-in .mobile-bar { display: flex; }
+      .home-grid, .session-grid, .start-grid, .admin-grid, .pair-grid, .split, .metrics, .grid-2, .bank-grid, .tx-row, .account-row, .timeline li { grid-template-columns: 1fr; }
       header.topbar, main { padding-left: 16px; padding-right: 16px; }
-      body.signed-in header.topbar .brand-inline { display: none; }
       .field-short { max-width: none; }
       .evidence-table .col-type, .evidence-table .col-size, .evidence-table .col-added { display: none; }
       .evidence-table .file-when { display: inline; }
@@ -171,7 +221,7 @@ export function dashboardHtml(): string {
       .user-table td { border: 0; padding: 4px 0; text-align: left; white-space: normal; }
       .user-table td.num, .user-table td.row-actions { text-align: left; }
       .user-table .btn { white-space: normal; }
-      .user-table .cell-label, .session-table .cell-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+      .user-table .cell-label, .session-table .cell-label { display: block; margin-bottom: 4px; color: var(--variant); font-size: 13px; font-weight: 600; }
       .session-table, .session-table tbody, .session-table tr, .session-table td { display: block; width: 100%; }
       .session-table thead { display: none; }
       .session-table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -187,13 +237,35 @@ export function dashboardHtml(): string {
 <body class="signed-out">
   <div class="app" id="shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" id="nav-brand">Backfire</a>
+      <a class="brand" href="#" id="nav-brand">
+        <span class="brand-mark" aria-hidden="true">&lt;&gt;</span>
+        <span><span class="brand-name">Backfire</span><span class="brand-host">backfire.app</span></span>
+      </a>
       <nav>
-        <button class="nav-btn" id="nav-home" type="button" aria-current="page">Console</button>
-        <button class="nav-btn nav-start" id="nav-start" type="button">Start a session</button>
+        <button class="nav-btn" id="nav-home" type="button" aria-current="page"><span>Active sessions</span><span class="nav-count" id="nav-session-count">0</span></button>
+        <button class="nav-btn nav-start" id="nav-start" type="button">Create session</button>
+        <button class="nav-btn" id="nav-inbox" type="button"><span>Text inbox</span></button>
+        <button class="nav-btn" id="nav-calls" type="button">Voice &amp; calls</button>
+        <button class="nav-btn" id="nav-evidence" type="button">Evidence &amp; history</button>
+        <div id="admin-nav" hidden>
+          <div class="nav-label">Admin</div>
+          <button class="nav-btn" id="nav-users" type="button">User management</button>
+          <button class="nav-btn" id="nav-invites" type="button">Invite codes</button>
+          <button class="nav-btn" id="nav-audit" type="button">Audit log</button>
+        </div>
       </nav>
+      <div class="sidebar-foot">
+        <div class="who-chip" id="who-chip"><span class="muted">Signed out</span></div>
+        <button class="btn btn-secondary" id="logout-side" type="button" hidden>Sign out</button>
+      </div>
     </aside>
+    <button class="nav-scrim" id="nav-scrim" type="button" aria-label="Close menu"></button>
     <div class="workspace">
+      <header class="mobile-bar">
+        <button class="btn btn-secondary" id="nav-toggle" type="button">Menu</button>
+        <strong class="brand-name">Backfire</strong>
+        <button class="btn btn-primary" id="mobile-new" type="button">New</button>
+      </header>
       <header class="topbar">
         <strong class="brand-inline">Backfire</strong>
         <div id="who" class="muted">Signed out</div>
@@ -235,6 +307,7 @@ export function dashboardHtml(): string {
       createdInvite: "",
       inviteError: "",
       auditError: "",
+      inboxSessionId: "",
       page: "auth"
     };
 
@@ -264,6 +337,10 @@ export function dashboardHtml(): string {
     function formatWhen(value) {
       return new Date(value).toLocaleString();
     }
+    function initials(value) {
+      const parts = String(value || "?").trim().split(/\\s+/);
+      return ((parts[0] && parts[0][0]) || "?") + ((parts[1] && parts[1][0]) || "");
+    }
     async function api(path, options) {
       const response = await fetch(path, Object.assign({ credentials: "same-origin", headers: { "content-type": "application/json" } }, options || {}));
       const data = await response.json().catch(function () { return {}; });
@@ -271,28 +348,54 @@ export function dashboardHtml(): string {
     }
     function setNav(page) {
       state.page = page;
-      const home = document.getElementById("nav-home");
-      const start = document.getElementById("nav-start");
-      if (home) home.setAttribute("aria-current", page === "home" || page === "session" ? "page" : "false");
-      if (start) start.setAttribute("aria-current", page === "start" ? "page" : "false");
+      document.body.classList.remove("nav-open");
+      const map = {
+        home: "nav-home",
+        session: "nav-home",
+        start: "nav-start",
+        inbox: "nav-inbox",
+        calls: "nav-calls",
+        evidence: "nav-evidence",
+        users: "nav-users",
+        invites: "nav-invites",
+        audit: "nav-audit"
+      };
+      ["nav-home", "nav-start", "nav-inbox", "nav-calls", "nav-evidence", "nav-users", "nav-invites", "nav-audit"].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute("aria-current", map[page] === id ? "page" : "false");
+      });
     }
     function setWho() {
       document.body.classList.toggle("signed-in", !!state.user);
       document.body.classList.toggle("signed-out", !state.user);
+      const adminNav = document.getElementById("admin-nav");
+      const logoutSide = document.getElementById("logout-side");
+      const whoChip = document.getElementById("who-chip");
+      const count = document.getElementById("nav-session-count");
+      if (count) count.textContent = String((state.sessions || []).filter(function (s) { return s.status === "active"; }).length);
       if (!state.user) {
         who.textContent = "Signed out";
+        if (whoChip) whoChip.innerHTML = '<span class="muted">Signed out</span>';
+        if (adminNav) adminNav.hidden = true;
+        if (logoutSide) logoutSide.hidden = true;
         setNav("auth");
         return;
       }
       who.innerHTML = '<span>' + escapeHtml(state.user.email) + '</span> <button class="btn btn-secondary" id="logout" type="button">Sign out</button>';
-      document.getElementById("logout").onclick = async function () {
-        await api("/api/logout", { method: "POST", body: "{}" });
-        state.user = null; state.current = null; state.ledger = null;
-        state.adminUsers = []; state.adminError = ""; state.confirmDisable = null;
-        state.caps = null; state.adminInvites = []; state.adminAudit = [];
-        state.createdInvite = ""; state.inviteError = ""; state.auditError = "";
-        renderAuth();
-      };
+      if (whoChip) whoChip.innerHTML = '<span class="avatar">' + escapeHtml(initials(state.user.email).toUpperCase()) + '</span><span class="mono">' + escapeHtml(state.user.email) + '</span>';
+      if (adminNav) adminNav.hidden = state.user.role !== "admin";
+      if (logoutSide) logoutSide.hidden = false;
+      const logout = document.getElementById("logout");
+      if (logout) logout.onclick = signOut;
+      if (logoutSide) logoutSide.onclick = signOut;
+    }
+    async function signOut() {
+      await api("/api/logout", { method: "POST", body: "{}" });
+      state.user = null; state.current = null; state.ledger = null;
+      state.adminUsers = []; state.adminError = ""; state.confirmDisable = null;
+      state.caps = null; state.adminInvites = []; state.adminAudit = [];
+      state.createdInvite = ""; state.inviteError = ""; state.auditError = "";
+      renderAuth();
     }
     function renderError(title, message, retry) {
       setWho();
@@ -307,7 +410,7 @@ export function dashboardHtml(): string {
     function renderAuth(mode) {
       setWho();
       const signup = mode === "signup";
-      app.innerHTML = '<div class="auth-wrap split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. Each session gets a bank username and password for the bait to use on the sign-in form.</p><p class="muted">Bank portals use original fictional designs. They are not copies of a real bank or credit union.</p></section></div>';
+      app.innerHTML = '<div class="auth-wrap split"><section><div class="brand" style="margin-bottom:24px"><span class="brand-mark" aria-hidden="true">&lt;&gt;</span><span><span class="brand-name">Backfire</span><span class="brand-host">backfire.app</span></span></div><h1>Calm operator workspace for bait sessions.</h1><p class="muted">One portal for every operator. Admin audit tools appear automatically for workspace administrators.</p><div class="auth-points"><div class="auth-point"><span class="avatar">1</span><div><strong>Persona and bait provisioning</strong><p class="muted">Generate or type a persona, choose a fictional institution, and keep bank credentials on the session.</p></div></div><div class="auth-point"><span class="avatar">2</span><div><strong>Assigned phone numbers</strong><p class="muted">Generate a number or reuse one this account owns. Live texts stay blocked until a number provider is connected.</p></div></div><div class="auth-point"><span class="avatar">3</span><div><strong>Role-aware operator portal</strong><p class="muted">One workspace for every operator, without tools shown automatically for admins.</p></div></div></div></section><section class="card"><div class="auth-tabs" role="tablist"><button type="button" id="tab-signin" aria-selected="' + (signup ? "false" : "true") + '">Sign in</button><button type="button" id="tab-invite" aria-selected="' + (signup ? "true" : "false") + '">Create account</button></div><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit" style="width:100%">' + (signup ? "Create account" : "Sign in") + '</button></form><p class="muted" style="margin-top:16px">Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. Each session gets a bank username and password for the bait to use on the sign-in form. Bank portals use original fictional designs. They are not copies of a real bank or credit union.</p></section></div>';
       const password = document.getElementById("password");
       const hint = document.getElementById("pw-hint");
       password.addEventListener("input", function () {
@@ -320,7 +423,8 @@ export function dashboardHtml(): string {
         password.type = hidden ? "text" : "password";
         this.textContent = hidden ? "Hide" : "Show";
       };
-      document.getElementById("switch").onclick = function () { renderAuth(signup ? "login" : "signup"); };
+      document.getElementById("tab-signin").onclick = function () { renderAuth("login"); };
+      document.getElementById("tab-invite").onclick = function () { renderAuth("signup"); };
       document.getElementById("auth-form").onsubmit = async function (event) {
         event.preventDefault();
         const form = new FormData(event.target);
@@ -385,6 +489,19 @@ export function dashboardHtml(): string {
       };
     }
 
+    async function enrichSessions() {
+      state.sessions = await Promise.all((state.sessions || []).map(async function (session) {
+        const detail = await api("/api/sessions/" + encodeURIComponent(session.sessionId));
+        if (!detail.response.ok) return session;
+        return Object.assign({}, session, {
+          personaName: detail.data.persona && detail.data.persona.displayName,
+          phone: detail.data.phone || null,
+          machine: (detail.data.tools || []).some(function (tool) { return tool.kind === "machine"; }),
+          messages: detail.data.messages || []
+        });
+      }));
+    }
+
     async function loadHome() {
       setWho();
       const [sessions, institutions, tools, me, numbers] = await Promise.all([
@@ -414,6 +531,7 @@ export function dashboardHtml(): string {
       state.confirmDisable = null;
       state.inviteError = "";
       state.auditError = "";
+      await enrichSessions();
       if (state.user && state.user.role === "admin") {
         const users = await api("/api/admin/users");
         if (users.response.status === 401) {
@@ -550,7 +668,7 @@ export function dashboardHtml(): string {
           if (event.key === "Escape") {
             const trigger = state.confirmDisableTrigger;
             state.confirmDisable = null;
-            renderHome();
+            renderAdminPage(state.page === "users" || state.page === "invites" || state.page === "audit" ? state.page : "home");
             const restore = trigger ? document.querySelector('[data-disable="' + trigger + '"]') : null;
             if (restore) restore.focus();
           }
@@ -560,7 +678,7 @@ export function dashboardHtml(): string {
       if (cancel) cancel.onclick = function () {
         const trigger = state.confirmDisableTrigger;
         state.confirmDisable = null;
-        renderHome();
+        renderAdminPage(state.page === "users" || state.page === "invites" || state.page === "audit" ? state.page : "home");
         const restore = trigger ? document.querySelector('[data-disable="' + trigger + '"]') : null;
         if (restore) restore.focus();
       };
@@ -571,16 +689,17 @@ export function dashboardHtml(): string {
         if (!result.response.ok) {
           state.adminError = result.data.error || "Could not disable that account.";
           state.confirmDisable = null;
-          renderHome();
+          renderAdminPage(state.page === "users" ? "users" : "home");
           return;
         }
         await loadHome();
+        if (state.page === "users") renderAdminPage("users");
       };
       app.querySelectorAll("[data-disable]").forEach(function (button) {
         button.onclick = function () {
           state.confirmDisable = { userId: button.getAttribute("data-disable"), email: button.getAttribute("data-email") || "this account" };
           state.confirmDisableTrigger = button.getAttribute("data-disable");
-          renderHome();
+          renderAdminPage(state.page === "users" ? "users" : "home");
         };
       });
       app.querySelectorAll("[data-enable]").forEach(function (button) {
@@ -588,10 +707,11 @@ export function dashboardHtml(): string {
           const result = await api("/api/admin/users/" + encodeURIComponent(button.getAttribute("data-enable")) + "/enable", { method: "POST", body: "{}" });
           if (!result.response.ok) {
             state.adminError = result.data.error || "Could not enable that account.";
-            renderHome();
+            renderAdminPage(state.page === "users" ? "users" : "home");
             return;
           }
           await loadHome();
+          if (state.page === "users") renderAdminPage("users");
         };
       });
       const copyInvite = document.getElementById("copy-invite");
@@ -608,24 +728,43 @@ export function dashboardHtml(): string {
         const result = await api("/api/admin/invites", { method: "POST", body: "{}" });
         if (!result.response.ok) {
           state.inviteError = result.data.error || "Could not create an invite code.";
-          renderHome();
+          renderAdminPage(state.page === "invites" ? "invites" : "home");
           return;
         }
         state.createdInvite = result.data.invite && result.data.invite.code ? result.data.invite.code : "";
         await loadHome();
+        renderAdminPage("invites");
       };
       app.querySelectorAll("[data-revoke-invite]").forEach(function (button) {
         button.onclick = async function () {
           const result = await api("/api/admin/invites/" + encodeURIComponent(button.getAttribute("data-revoke-invite")) + "/revoke", { method: "POST", body: "{}" });
           if (!result.response.ok) {
             state.inviteError = result.data.error || "Could not revoke that invite code.";
-            renderHome();
+            renderAdminPage(state.page === "invites" ? "invites" : "home");
             return;
           }
           state.createdInvite = "";
           await loadHome();
+          renderAdminPage("invites");
         };
       });
+    }
+
+    function renderAdminPage(page) {
+      if (!state.user || state.user.role !== "admin") {
+        renderHome();
+        return;
+      }
+      setWho();
+      setNav(page);
+      const title = page === "users" ? "User management" : page === "invites" ? "Invite codes" : "Audit log";
+      const body = page === "users" ? adminUsersSection() : page === "invites" ? adminInvitesSection() : adminAuditSection();
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>' + title + '</h1><p class="muted">Admin tools stay in this signed-in console. There is no separate admin site.</p></div></div>' + body + '</div>';
+      bindAdminUsers();
+    }
+
+    function sessionLabel(session) {
+      return session.personaName || session.institutionName || session.institutionId;
     }
 
     function renderHome() {
@@ -635,22 +774,22 @@ export function dashboardHtml(): string {
       const maxActive = state.caps && state.caps.maxActiveSessions ? state.caps.maxActiveSessions : 3;
       const atCap = active >= maxActive;
       const availableTools = state.tools.filter(function (tool) { return tool.availability === "available"; }).length;
+      const machineCount = state.sessions.filter(function (s) { return s.machine; }).length;
+      const numberCount = (state.numbers || []).length;
       const rows = state.sessions.map(function (session) {
-        return '<tr><td><span class="cell-label">Institution</span>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td><span class="cell-label">Status</span>' + chip(session.status) + '</td><td class="num"><span class="cell-label">Created</span>' + escapeHtml(formatWhen(session.createdAt)) + '</td><td class="row-actions"><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
+        const machine = session.machine ? chip("not_setup") : '<span class="muted">No machine</span>';
+        const phone = session.phone && session.phone.displayNumber ? '<span class="mono">' + escapeHtml(session.phone.displayNumber) + '</span>' : '<span class="muted">No number</span>';
+        return '<tr><td><span class="cell-label">Persona</span><div class="row"><span class="avatar">' + escapeHtml(initials(sessionLabel(session)).toUpperCase()) + '</span><div><strong>' + escapeHtml(sessionLabel(session)) + '</strong><div class="muted mono">' + escapeHtml(session.sessionId.slice(0, 8) + " · " + formatWhen(session.createdAt)) + '</div></div></div></td><td><span class="cell-label">Bank</span>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td><span class="cell-label">Bait machine</span>' + machine + '</td><td><span class="cell-label">Phone number</span>' + phone + '</td><td><span class="cell-label">Status</span>' + chip(session.status) + '</td><td class="row-actions"><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
       }).join("");
       const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep a persona kit, notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
-      const headerAction = state.sessions.length && !atCap ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
+      const headerAction = state.sessions.length && !atCap ? '<button class="btn btn-primary" id="start" type="button">Create session</button>' : "";
       const capNote = atCap ? '<p class="muted">You already have ' + maxActive + ' active bait sessions. Revoke one before starting another.</p>' : "";
-      const admin = state.user && state.user.role === "admin"
-        ? '<div class="admin-grid">' + adminUsersSection() + adminInvitesSection() + '</div>' + adminAuditSection()
-        : "";
-      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, numbers, and evidence stay private to your account.</p></div>' + headerAction + '</div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><div class="home-grid"><section class="card"><div class="row"><h2 class="grow">Sessions</h2></div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table class="session-table"><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, persona kits, and phone numbers are available. The Windows bait machine can be requested on a session. It is not set up yet.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>' + admin + '</div>';
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Active sessions</h1><p class="muted">Operator console. Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, numbers, and evidence stay private to your account.</p></div>' + headerAction + '</div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div><p class="muted">Across the fictional institutions on this account</p></article><article class="card metric"><div class="label">Windows bait machines</div><div class="value">' + machineCount + '</div><p class="muted">Requested machines stay marked not set up</p></article><article class="card metric"><div class="label">Assigned numbers</div><div class="value">' + numberCount + '</div><p class="muted">A number provider is not connected.</p></article></div><div class="home-grid"><section class="card"><div class="row"><h2 class="grow">Sessions</h2></div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table class="session-table"><thead><tr><th>Persona</th><th>Bank</th><th>Bait machine</th><th>Phone number</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, persona kits, and phone numbers are available. The Windows bait machine can be requested on a session. It is not set up yet.</p><div class="catalog">' + catalogCards(false) + '</div></section></div></div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
         button.onclick = function () { openSession(button.getAttribute("data-open")); };
       });
-      bindAdminUsers();
     }
 
     function fillPersonaFields(persona) {
@@ -678,7 +817,7 @@ export function dashboardHtml(): string {
       const reuse = owned.length
         ? owned.map(function (number) {
             const inUse = number.sessionId ? " · in use" : "";
-            return '<button class="choice" type="button" data-number="' + escapeHtml(number.numberId) + '" aria-pressed="false"' + (number.sessionId ? " disabled" : "") + '><strong>' + escapeHtml(number.displayNumber) + '</strong><div class="muted">Owned by this account' + inUse + '</div></button>';
+            return '<button class="choice" type="button" data-number="' + escapeHtml(number.numberId) + '" aria-pressed="false"' + (number.sessionId ? " disabled" : "") + '><strong class="mono">' + escapeHtml(number.displayNumber) + '</strong><div class="muted">Owned by this account' + inUse + '</div></button>';
           }).join("")
         : '<p class="muted">This account does not own a number yet. Generate one to use it on this session.</p>';
       return '<button class="choice" type="button" data-number-mode="generate" aria-pressed="true"><strong>Generate a new number</strong><div class="muted">Assign a number to this account and this session.</div></button><button class="choice" type="button" data-number-mode="reuse" aria-pressed="false"' + (owned.length ? "" : " disabled") + '><strong>Reuse a number I own</strong><div class="muted">Only numbers assigned to this account can be reused.</div></button><div class="stack" id="owned-numbers" hidden>' + reuse + '</div><button class="choice" type="button" data-number-mode="none" aria-pressed="false"><strong>No phone number</strong><div class="muted">Start the session with the bank only.</div></button>';
@@ -689,10 +828,10 @@ export function dashboardHtml(): string {
       setNav("start");
       const firstAvailable = state.tools.find(function (tool) { return tool.availability === "available"; });
       const cards = state.institutions.map(function (inst, index) {
-        return '<button class="choice" type="button" data-inst="' + escapeHtml(inst.id) + '" aria-pressed="' + (index === 0 ? "true" : "false") + '"><strong>' + escapeHtml(inst.name) + '</strong><div class="muted">' + escapeHtml(inst.hostname) + '</div><div>' + escapeHtml(inst.summary || "Fictional institution portal with accounts, activity, and a transfer screen.") + '</div></button>';
+        return '<button class="choice" type="button" data-inst="' + escapeHtml(inst.id) + '" aria-pressed="' + (index === 0 ? "true" : "false") + '"><strong>' + escapeHtml(inst.name) + '</strong><div class="muted mono">' + escapeHtml(inst.hostname) + '</div><div>' + escapeHtml(inst.summary || "Fictional institution portal with accounts, activity, and a transfer screen.") + '</div></button>';
       }).join("");
       const providerNote = state.provider && state.provider.message ? state.provider.message : "A number provider is not connected.";
-      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Start a bait session</h1><p class="muted">One session can use the fictional institution, an optional Windows machine, and a phone number together. Type a persona name or generate one. Leave the bank username and password blank to generate them.</p></div></div><div class="start-grid"><div class="stack"><section class="card"><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div></section><section class="card"><h2>Institution</h2><div class="stack" id="choices">' + cards + '</div></section><section class="card"><h2>Windows bait machine</h2><label class="check"><input id="use-machine" type="checkbox"><span>Request a Windows bait machine for this session<small class="hint">The Windows machine is not set up yet. This option does not start a computer.</small></span></label></section></div><div class="stack start-fields"><section class="card"><h2>Persona</h2><p class="muted">Generation is optional. A typed name is saved on the session the same way as a generated name.</p><div class="row"><label class="grow"><span>Display name</span><input id="persona-name" maxlength="80" autocomplete="off" placeholder="Type a name or generate one"></label><button class="btn btn-secondary" id="generate-persona" type="button">Generate persona</button></div><div class="grid-2"><label><span>Occupation</span><input id="persona-occupation" maxlength="80"></label><label class="field-short"><span>Member number</span><input id="persona-member" maxlength="32"></label></div><div class="grid-2"><label><span>Address</span><input id="persona-address" maxlength="160"></label><label class="field-short"><span>Phone alias</span><input id="persona-alias" maxlength="32"><small class="hint">Fictional persona phone, such as 555-0148.</small></label></div></section><section class="card"><h2>Bank sign-in</h2><p class="muted">Leave these blank to generate a username and password for the bait.</p><label><span>Username</span><input id="bank-username" name="bankUsername" autocomplete="off" maxlength="32" placeholder="Generated if blank"></label><label><span>Password</span><span class="password-row"><input id="bank-password" name="bankPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="Generated if blank"><button class="btn btn-secondary" type="button" id="toggle-bank-password">Show</button></span><small class="hint">Use at least 10 characters when you set a password.</small></label></section><section class="card"><h2>Phone number</h2><p class="muted">' + escapeHtml(providerNote) + ' Assigned numbers stay on this account. Live send and receive stay blocked until a provider is connected.</p><div class="stack" id="number-choices">' + numberChoices() + '</div></section><section class="card"><p class="error" id="start-error" hidden></p><div class="row"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div></div></div>';
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Create a session</h1><p class="muted">One session can use the fictional institution, an optional Windows machine, and a phone number together. Type a persona name or generate one. Leave the bank username and password blank to generate them.</p></div></div><div class="start-grid"><div class="stack"><section class="card"><h2>1. Persona identity and cover details</h2><p class="muted">Generation is optional. A typed name is saved on the session the same way as a generated name.</p><div class="row"><label class="grow"><span>Display name</span><input id="persona-name" maxlength="80" autocomplete="off" placeholder="Type a name or generate one"></label><button class="btn btn-secondary" id="generate-persona" type="button">Generate persona</button></div><div class="grid-2"><label><span>Occupation</span><input id="persona-occupation" maxlength="80"></label><label class="field-short"><span>Member number</span><input id="persona-member" maxlength="32"></label></div><div class="grid-2"><label><span>Address</span><input id="persona-address" maxlength="160"></label><label class="field-short"><span>Phone alias</span><input id="persona-alias" maxlength="32"><small class="hint">Fictional persona phone, such as 555-0148.</small></label></div></section><section class="card"><h2>2. Target bank portal</h2><div class="bank-grid" id="choices">' + cards + '</div></section><section class="card"><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div></section><section class="card"><h2>3. Windows bait machine (optional)</h2><label class="check"><input id="use-machine" type="checkbox"><span>Request a Windows bait machine for this session<small class="hint">The Windows machine is not set up yet. This option does not start a computer.</small></span></label></section><section class="card"><h2>Bank sign-in</h2><p class="muted">Leave these blank to generate a username and password for the bait.</p><label><span>Username</span><input id="bank-username" name="bankUsername" autocomplete="off" maxlength="32" placeholder="Generated if blank"></label><label><span>Password</span><span class="password-row"><input id="bank-password" name="bankPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="Generated if blank"><button class="btn btn-secondary" type="button" id="toggle-bank-password">Show</button></span><small class="hint">Use at least 10 characters when you set a password.</small></label></section><section class="card"><h2>4. Assign phone number</h2><p class="muted">' + escapeHtml(providerNote) + ' Assigned numbers stay on this account. Live send and receive stay blocked until a provider is connected.</p><div class="stack" id="number-choices">' + numberChoices() + '</div></section></div><aside class="stack"><section class="card"><p class="muted">Provisioning summary</p><h2>Ready to create</h2><p class="muted">Bank credentials and the phone number stay on this session. A requested Windows machine is recorded as not set up.</p><p class="error" id="start-error" hidden></p><div class="row"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></aside></div></div>';
       document.getElementById("back").onclick = renderHome;
       document.getElementById("cancel").onclick = renderHome;
       let selectedTool = firstAvailable && firstAvailable.id;
@@ -1042,6 +1181,68 @@ export function dashboardHtml(): string {
       };
     }
 
+    function renderInbox() {
+      setWho();
+      setNav("inbox");
+      const providerMessage = state.provider && state.provider.message ? state.provider.message : "A number provider is not connected.";
+      const numbered = state.sessions.filter(function (session) { return session.phone; });
+      if (!state.inboxSessionId && numbered[0]) state.inboxSessionId = numbered[0].sessionId;
+      const selected = numbered.find(function (session) { return session.sessionId === state.inboxSessionId; }) || numbered[0];
+      const items = numbered.map(function (session) {
+        const preview = (session.messages && session.messages[0] && session.messages[0].body) || "No texts on this session yet.";
+        return '<button class="inbox-item" type="button" data-inbox="' + escapeHtml(session.sessionId) + '" aria-current="' + (selected && selected.sessionId === session.sessionId ? "true" : "false") + '"><span class="avatar">' + escapeHtml(initials(sessionLabel(session)).toUpperCase()) + '</span><span><strong>' + escapeHtml(sessionLabel(session)) + '</strong><div class="muted">' + escapeHtml(preview) + '</div><div class="muted mono">' + escapeHtml(session.phone.displayNumber) + " · " + escapeHtml(session.institutionName || "") + '</div></span>' + chip("blocked") + '</button>';
+      }).join("");
+      const thread = selected
+        ? '<section class="card"><div class="row"><div class="grow"><h2>' + escapeHtml(sessionLabel(selected)) + '</h2><p class="muted mono">' + escapeHtml(selected.phone.displayNumber) + '</p></div><button class="btn btn-secondary" data-open="' + escapeHtml(selected.sessionId) + '" type="button">Open session</button></div><p class="muted">' + escapeHtml(providerMessage) + ' Live send and receive stay blocked. History is not marked delivered.</p>' + ((selected.messages || []).length ? '<ul class="sms-log">' + selected.messages.map(function (message) { return '<li><div class="row"><strong class="grow">' + escapeHtml(message.direction === "inbound" ? "Received" : "Attempted send") + '</strong>' + chip(message.status) + '</div><p>' + escapeHtml(message.body) + '</p></li>'; }).join("") + '</ul>' : '<p class="muted">No texts on this session yet.</p>') + '<form id="inbox-sms-form"><label><span>Send to</span><input name="to" maxlength="32" placeholder="Destination number"></label><label><span>Message</span><textarea name="body" maxlength="480" placeholder="Write a text for this session"></textarea></label><p class="error" id="sms-error" hidden></p><button class="btn btn-primary" type="submit">Send text</button></form></section>'
+        : '<section class="card"><h2>Text inbox</h2><p>No assigned numbers on this account yet.</p><p class="muted">' + escapeHtml(providerMessage) + '</p><button class="btn btn-primary" id="start" type="button">Create session</button></section>';
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Text inbox</h1><p class="muted">SMS threads on numbers assigned to this account only. ' + escapeHtml(providerMessage) + '</p></div></div><div class="session-grid"><div class="inbox-list">' + (items || '<section class="card"><p>No phone numbers are assigned yet.</p></section>') + '</div>' + thread + '</div></div>';
+      const start = document.getElementById("start");
+      if (start) start.onclick = renderStart;
+      app.querySelectorAll("[data-inbox]").forEach(function (button) {
+        button.onclick = function () { state.inboxSessionId = button.getAttribute("data-inbox"); renderInbox(); };
+      });
+      app.querySelectorAll("[data-open]").forEach(function (button) {
+        button.onclick = function () { openSession(button.getAttribute("data-open")); };
+      });
+      const form = document.getElementById("inbox-sms-form");
+      if (form && selected) {
+        form.onsubmit = async function (event) {
+          event.preventDefault();
+          const result = await api("/api/sessions/" + selected.sessionId + "/sms", {
+            method: "POST",
+            body: JSON.stringify({ to: String(form.to.value || "").trim(), body: String(form.body.value || "").trim() })
+          });
+          await loadHome();
+          state.inboxSessionId = selected.sessionId;
+          renderInbox();
+          const shown = document.getElementById("sms-error");
+          if (!result.response.ok && shown) {
+            shown.hidden = false;
+            shown.textContent = result.data.error || "A number provider is not connected.";
+          }
+        };
+      }
+    }
+
+    function renderCalls() {
+      setWho();
+      setNav("calls");
+      const tool = (state.tools || []).find(function (item) { return item.id === "calls"; });
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Voice and calls</h1><p class="muted">' + escapeHtml(tool && tool.summary ? tool.summary : "Voice calling is not available yet.") + '</p></div></div><section class="card"><h2>Call handling</h2><p>' + chip("unavailable") + '</p><p>Voice calling is not available yet. This console does not place or receive calls.</p><p class="muted">Phone numbers can still be assigned to a session. Live texts stay blocked until a number provider is connected.</p></section></div>';
+    }
+
+    function renderEvidenceHistory() {
+      setWho();
+      setNav("evidence");
+      const rows = state.sessions.map(function (session) {
+        return '<tr><td><span class="cell-label">Session</span>' + escapeHtml(sessionLabel(session)) + '<div class="muted">' + escapeHtml(session.institutionName || session.institutionId) + '</div></td><td><span class="cell-label">Status</span>' + chip(session.status) + '</td><td class="num"><span class="cell-label">Created</span>' + escapeHtml(formatWhen(session.createdAt)) + '</td><td class="row-actions"><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
+      }).join("");
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Evidence and history</h1><p class="muted">Open a session workspace to review uploaded evidence, portal events, notes, and the timeline. Files stay private to your account.</p></div></div><section class="card">' + (state.sessions.length ? '<div class="table-scroll"><table class="session-table"><thead><tr><th>Session</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p>No sessions yet.</p><p class="muted">Create a session to capture evidence.</p>') + '</section></div>';
+      app.querySelectorAll("[data-open]").forEach(function (button) {
+        button.onclick = function () { openSession(button.getAttribute("data-open")); };
+      });
+    }
+
     function renderSession() {
       setWho();
       setNav("session");
@@ -1049,8 +1250,9 @@ export function dashboardHtml(): string {
       const ledger = state.ledger;
       const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname.endsWith(".workers.dev");
       const helper = function (os) { return "/helpers/hosts?os=" + os + "&institution=" + encodeURIComponent(session.institutionId || "") + (local ? "&local=1" : ""); };
+      const title = state.persona && state.persona.displayName ? state.persona.displayName : "Session workspace";
       if (!ledger) {
-        app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Persona, documents, notes, the timeline, numbers, and evidence stay on this workspace.</p></section><div class="session-grid"><div class="stack">' + toolsBlock() + machineBlock() + smsBlock(false) + personaBlock(false) + documentsBlock() + '</div><div class="stack">' + notesBlock(true) + timelineBlock() + exportBlock() + '</div></div><div class="pair-grid">' + evidenceBlock() + portalEventsBlock() + '</div></div>';
+        app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>' + escapeHtml(title) + '</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Persona, documents, notes, the timeline, numbers, and evidence stay on this workspace.</p></section><div class="session-grid"><div class="stack">' + toolsBlock() + machineBlock() + smsBlock(false) + personaBlock(false) + documentsBlock() + '</div><div class="stack">' + notesBlock(true) + timelineBlock() + exportBlock() + '</div></div><div class="pair-grid">' + evidenceBlock() + portalEventsBlock() + '</div></div>';
         document.getElementById("back").onclick = loadHome;
         bindNotes();
         bindEvidence();
@@ -1065,17 +1267,20 @@ export function dashboardHtml(): string {
       const revokeBlock = state.confirmRevoke
         ? '<section class="card"><h2>Revoke this session?</h2><p>The portal will stop opening. This cannot be undone.</p><div class="confirm"><button class="btn btn-secondary" id="cancel-revoke" type="button">Cancel</button><button class="btn btn-danger" id="confirm-revoke" type="button">Revoke session</button></div></section>'
         : "";
-      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname) + ' · ' + chip(session.status) + '</p></div><button class="btn btn-secondary" id="revoke" type="button">Revoke session</button></div>' +
-        revokeBlock +
+      const personaSummary = state.persona
+        ? '<section class="card"><div class="grid-2"><div><div class="muted">Home address</div><div>' + escapeHtml(state.persona.address) + '</div></div><div><div class="muted">Occupation</div><div>' + escapeHtml(state.persona.occupation) + '</div></div><div><div class="muted">Member number</div><div class="mono">' + escapeHtml(state.persona.memberNumber) + '</div></div></div></section>'
+        : "";
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>' + escapeHtml(title) + '</h1><p class="muted">Session workspace · ' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · <span class="mono">' + escapeHtml(session.hostname) + '</span> · ' + chip(session.status) + '</p></div><button class="btn btn-danger" id="revoke" type="button">Revoke session</button></div>' +
+        revokeBlock + personaSummary +
         '<div class="session-grid"><div class="stack">' +
         '<section class="card"><h2>Bank sign-in</h2><p>Give the bait these credentials. The fictional bank site uses this username and password. The password is not placed in a URL.</p><p>Portal: <a href="https://' + escapeHtml(session.hostname) + '/">' + escapeHtml(session.hostname) + '</a></p><p><span class="muted">Username</span><br><span class="credential-value" id="bank-username-value">' + escapeHtml(state.bankUsername) + '</span></p><p><span class="muted">Password</span><br><span class="credential-value" id="bank-password-value">' + escapeHtml(state.bankPassword) + '</span></p><div class="row"><button class="btn btn-secondary" id="copy-username" type="button">Copy username</button><button class="btn btn-secondary" id="copy-password" type="button">Copy password</button><button class="btn btn-secondary" id="generate-credentials" type="button">Generate new username and password</button></div><form id="credential-form" style="margin-top:24px"><div class="grid-2"><label><span>Set username</span><input name="bankUsername" maxlength="32" value="' + escapeHtml(state.bankUsername) + '" required></label><label><span>Set password</span><span class="password-row"><input id="set-bank-password" name="bankPassword" type="password" maxlength="64" value="' + escapeHtml(state.bankPassword) + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle-set-password">Show</button></span></label></div><p class="error" id="credential-error" hidden></p><p class="ok" id="credential-ok" hidden></p><button class="btn btn-primary" type="submit">Save bank sign-in</button></form></section>' +
         toolsBlock() +
         machineBlock() +
-        smsBlock(true) +
         personaBlock(true) +
         documentsBlock() +
         '<section class="card"><h2>Hosts file</h2><p>Map this session’s fictional hostnames on the bait machine only. Download the helper for that computer, then run it.</p><div class="row"><a class="btn btn-secondary" href="' + helper("windows") + '">Download Windows helper</a><a class="btn btn-secondary" href="' + helper("macos") + '">Download macOS helper</a><a class="btn btn-secondary" href="' + helper("linux") + '">Download Linux helper</a></div><p class="muted" style="margin-top:16px">Windows: run the PowerShell file as Administrator. macOS and Linux: run <code>sudo bash backfire-hosts.sh</code>.</p></section>' +
         '</div><div class="stack">' +
+        smsBlock(true) +
         notesBlock(false) +
         timelineBlock() +
         exportBlock() +
@@ -1207,7 +1412,19 @@ export function dashboardHtml(): string {
 
     document.getElementById("nav-home").onclick = function () { if (state.user) loadHome(); };
     document.getElementById("nav-start").onclick = function () { if (state.user) renderStart(); };
+    document.getElementById("nav-inbox").onclick = function () { if (state.user) renderInbox(); };
+    document.getElementById("nav-calls").onclick = function () { if (state.user) renderCalls(); };
+    document.getElementById("nav-evidence").onclick = function () { if (state.user) renderEvidenceHistory(); };
+    document.getElementById("nav-users").onclick = function () { if (state.user) renderAdminPage("users"); };
+    document.getElementById("nav-invites").onclick = function () { if (state.user) renderAdminPage("invites"); };
+    document.getElementById("nav-audit").onclick = function () { if (state.user) renderAdminPage("audit"); };
     document.getElementById("nav-brand").onclick = function (event) { event.preventDefault(); if (state.user) loadHome(); else renderAuth(); };
+    document.getElementById("nav-toggle").onclick = function () { document.body.classList.toggle("nav-open"); };
+    document.getElementById("nav-scrim").onclick = function () { document.body.classList.remove("nav-open"); };
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") document.body.classList.remove("nav-open");
+    });
+    document.getElementById("mobile-new").onclick = function () { if (state.user) renderStart(); };
 
     async function boot() {
       try {
