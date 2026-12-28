@@ -21,6 +21,7 @@ export function dashboardHtml(): string {
       --err: #b91c1c;
       --shadow: 0 8px 24px rgba(28, 25, 23, 0.08);
       --radius: 12px;
+      --sidebar: 240px;
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -32,12 +33,29 @@ export function dashboardHtml(): string {
       color: var(--body);
       background: var(--paper);
     }
-    header {
-      display: flex; justify-content: space-between; align-items: center; gap: 16px;
-      padding: 16px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+    .app { min-height: 100vh; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
+    body.signed-out .app { grid-template-columns: minmax(0, 1fr); }
+    body.signed-out .sidebar, body.signed-out .nav-start { display: none; }
+    .sidebar {
+      background: #1c1917; color: #f5f5f4; padding: 24px 16px;
+      display: flex; flex-direction: column; gap: 24px;
     }
-    header strong { color: var(--ink); font-size: 18px; }
-    main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 72px; }
+    .sidebar .brand { color: #fff; font-size: 18px; font-weight: 700; text-decoration: none; }
+    .sidebar nav { display: flex; flex-direction: column; gap: 8px; }
+    .sidebar .nav-btn {
+      display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px;
+      border: 0; border-radius: 8px; background: transparent; color: #e7e5e4;
+      font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+    }
+    .sidebar .nav-btn[aria-current="page"] { background: rgba(194, 65, 12, 0.28); color: #fff; font-weight: 600; }
+    .workspace { min-width: 0; display: flex; flex-direction: column; }
+    header.topbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 16px 32px; background: var(--card); border-bottom: 1px solid var(--line);
+    }
+    header.topbar strong { color: var(--ink); font-size: 18px; }
+    body.signed-in header.topbar .brand-inline { display: none; }
+    main { width: 100%; padding: 32px 32px 72px; }
     h1 { margin: 0 0 8px; color: var(--ink); font-size: 28px; line-height: 1.25; }
     h2 { margin: 0 0 8px; color: var(--ink); font-size: 20px; line-height: 1.3; }
     p { margin: 0 0 16px; max-width: 68ch; }
@@ -45,8 +63,15 @@ export function dashboardHtml(): string {
     .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; min-width: 0; }
     .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
     .stack > * { min-width: 0; }
-    .split { display: grid; grid-template-columns: minmax(280px, 400px) 1fr; gap: 24px; align-items: start; }
-    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .split { display: grid; grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); gap: 24px; align-items: start; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .page-head .copy { min-width: 0; }
+    .home-grid, .session-grid, .start-grid, .admin-grid, .pair-grid {
+      display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr); gap: 24px; align-items: start;
+    }
+    .start-grid { grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr); }
+    .session-grid { grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr); }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
     .metric .label { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
     .metric .value { color: var(--ink); font-size: 32px; line-height: 1.2; font-weight: 700; margin-top: 8px; }
     label { display: block; margin: 0 0 16px; color: var(--ink); font-weight: 600; }
@@ -104,7 +129,7 @@ export function dashboardHtml(): string {
     .sms-log { list-style: none; margin: 0 0 16px; padding: 0; }
     .sms-log li { padding: 12px 0; border-bottom: 1px solid var(--line); }
     .sms-log li:last-child { border-bottom: 0; }
-    .catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .catalog { display: grid; grid-template-columns: 1fr; gap: 16px; }
     .tool-card { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: #fff; }
     .tool-card strong { display: block; color: var(--ink); margin-bottom: 8px; }
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
@@ -116,19 +141,24 @@ export function dashboardHtml(): string {
     .doc-table .file-mark { display: none; }
     a { color: var(--brand); }
     .credential-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; color: var(--ink); word-break: break-all; }
-    .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
+    .tx-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
     .account-row { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 8px; margin-bottom: 8px; }
     .confirm { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
     td.row-actions { text-align: right; vertical-align: middle; }
     .note { padding: 12px 0; border-bottom: 1px solid var(--line); }
     .note:last-child { border-bottom: 0; padding-bottom: 0; }
     .timeline { list-style: none; margin: 0; padding: 0; }
-    .timeline li { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .timeline li { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
     .timeline li:last-child { border-bottom: 0; }
     code { font-size: 14px; }
-    @media (max-width: 860px) {
-      .split, .metrics, .grid-2, .tx-row, .account-row, .catalog, .timeline li { grid-template-columns: 1fr; }
-      header, main { padding-left: 16px; padding-right: 16px; }
+    .auth-wrap { max-width: 1080px; margin: 0 auto; }
+    @media (max-width: 960px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 16px; }
+      .sidebar nav { flex-direction: row; flex-wrap: wrap; }
+      .home-grid, .session-grid, .start-grid, .admin-grid, .pair-grid, .split, .metrics, .grid-2, .tx-row, .account-row, .timeline li { grid-template-columns: 1fr; }
+      header.topbar, main { padding-left: 16px; padding-right: 16px; }
+      body.signed-in header.topbar .brand-inline { display: none; }
       .field-short { max-width: none; }
       .evidence-table .col-type, .evidence-table .col-size, .evidence-table .col-added { display: none; }
       .evidence-table .file-when { display: inline; }
@@ -146,12 +176,23 @@ export function dashboardHtml(): string {
     }
   </style>
 </head>
-<body>
-  <header>
-    <strong>Backfire</strong>
-    <div id="who" class="muted">Signed out</div>
-  </header>
-  <main id="app"></main>
+<body class="signed-out">
+  <div class="app" id="shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" id="nav-brand">Backfire</a>
+      <nav>
+        <button class="nav-btn" id="nav-home" type="button" aria-current="page">Console</button>
+        <button class="nav-btn nav-start" id="nav-start" type="button">Start a session</button>
+      </nav>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <strong class="brand-inline">Backfire</strong>
+        <div id="who" class="muted">Signed out</div>
+      </header>
+      <main id="app"></main>
+    </div>
+  </div>
   <script>
     const app = document.getElementById("app");
     const who = document.getElementById("who");
@@ -185,7 +226,8 @@ export function dashboardHtml(): string {
       adminAudit: [],
       createdInvite: "",
       inviteError: "",
-      auditError: ""
+      auditError: "",
+      page: "auth"
     };
 
     function escapeHtml(value) {
@@ -219,9 +261,19 @@ export function dashboardHtml(): string {
       const data = await response.json().catch(function () { return {}; });
       return { response: response, data: data };
     }
+    function setNav(page) {
+      state.page = page;
+      const home = document.getElementById("nav-home");
+      const start = document.getElementById("nav-start");
+      if (home) home.setAttribute("aria-current", page === "home" || page === "session" ? "page" : "false");
+      if (start) start.setAttribute("aria-current", page === "start" ? "page" : "false");
+    }
     function setWho() {
+      document.body.classList.toggle("signed-in", !!state.user);
+      document.body.classList.toggle("signed-out", !state.user);
       if (!state.user) {
         who.textContent = "Signed out";
+        setNav("auth");
         return;
       }
       who.innerHTML = '<span>' + escapeHtml(state.user.email) + '</span> <button class="btn btn-secondary" id="logout" type="button">Sign out</button>';
@@ -247,7 +299,7 @@ export function dashboardHtml(): string {
     function renderAuth(mode) {
       setWho();
       const signup = mode === "signup";
-      app.innerHTML = '<div class="split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. Each session gets a bank username and password for the bait to use on the sign-in form.</p><p class="muted">Bank portals use original fictional designs. They are not copies of a real bank or credit union.</p></section></div>';
+      app.innerHTML = '<div class="auth-wrap split"><section class="card"><h1>' + (signup ? "Create your Backfire account" : "Sign in to Backfire") + '</h1><p class="muted">' + (signup ? "Signup is invite-only. Ask the platform admin for a code. The designated admin account can be created without a code." : "Open the operator console, start a bait session, and keep private notes on the machine you control.") + '</p><form id="auth-form" novalidate><label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>' + (signup ? '<label><span>Invite code</span><input id="invite-code" name="inviteCode" type="text" autocomplete="one-time-code" aria-describedby="invite-hint invite-error"><small class="hint" id="invite-hint">Required for member accounts.</small><p class="error" id="invite-error" hidden></p></label>' : "") + '<label><span>Password</span><span class="password-row"><input id="password" name="password" type="password" autocomplete="' + (signup ? "new-password" : "current-password") + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle">Show</button></span><small class="hint" id="pw-hint">Use at least 10 characters.</small></label><p class="error" id="auth-error" hidden></p><button class="btn btn-primary" type="submit">' + (signup ? "Create account" : "Sign in") + '</button></form><p style="margin-top:16px"><button class="btn btn-quiet" type="button" id="switch">' + (signup ? "Already have an account? Sign in" : "Need an account? Create one") + '</button></p></section><section class="card"><h2>What you can do here</h2><p>Backfire is an operator console for scam-baiting on machines and accounts you control. Fake institution portals are one bait tool. Each session gets a bank username and password for the bait to use on the sign-in form.</p><p class="muted">Bank portals use original fictional designs. They are not copies of a real bank or credit union.</p></section></div>';
       const password = document.getElementById("password");
       const hint = document.getElementById("pw-hint");
       password.addEventListener("input", function () {
@@ -569,6 +621,8 @@ export function dashboardHtml(): string {
     }
 
     function renderHome() {
+      setWho();
+      setNav("home");
       const active = state.sessions.filter(function (s) { return s.status === "active"; }).length;
       const maxActive = state.caps && state.caps.maxActiveSessions ? state.caps.maxActiveSessions : 3;
       const atCap = active >= maxActive;
@@ -579,7 +633,10 @@ export function dashboardHtml(): string {
       const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep a persona kit, notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
       const headerAction = state.sessions.length && !atCap ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
       const capNote = atCap ? '<p class="muted">You already have ' + maxActive + ' active bait sessions. Revoke one before starting another.</p>' : "";
-      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, numbers, and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, persona kits, and phone numbers are available. The Windows bait machine can be requested on a session. It is not set up yet.</p><div class="catalog">' + catalogCards(false) + '</div></section>' + adminUsersSection() + adminInvitesSection() + adminAuditSection() + '</div>';
+      const admin = state.user && state.user.role === "admin"
+        ? '<div class="admin-grid">' + adminUsersSection() + adminInvitesSection() + '</div>' + adminAuditSection()
+        : "";
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, numbers, and evidence stay private to your account.</p></div>' + headerAction + '</div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><div class="home-grid"><section class="card"><div class="row"><h2 class="grow">Sessions</h2></div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, persona kits, and phone numbers are available. The Windows bait machine can be requested on a session. It is not set up yet.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>' + admin + '</div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
@@ -611,7 +668,7 @@ export function dashboardHtml(): string {
     function numberChoices() {
       const owned = state.numbers || [];
       const reuse = owned.length
-        ? owned.map(function (number, index) {
+        ? owned.map(function (number) {
             const inUse = number.sessionId ? " · in use" : "";
             return '<button class="choice" type="button" data-number="' + escapeHtml(number.numberId) + '" aria-pressed="false"' + (number.sessionId ? " disabled" : "") + '><strong>' + escapeHtml(number.displayNumber) + '</strong><div class="muted">Owned by this account' + inUse + '</div></button>';
           }).join("")
@@ -620,12 +677,14 @@ export function dashboardHtml(): string {
     }
 
     function renderStart() {
+      setWho();
+      setNav("start");
       const firstAvailable = state.tools.find(function (tool) { return tool.availability === "available"; });
       const cards = state.institutions.map(function (inst, index) {
         return '<button class="choice" type="button" data-inst="' + escapeHtml(inst.id) + '" aria-pressed="' + (index === 0 ? "true" : "false") + '"><strong>' + escapeHtml(inst.name) + '</strong><div class="muted">' + escapeHtml(inst.hostname) + '</div><div>' + escapeHtml(inst.summary || "Fictional institution portal with accounts, activity, and a transfer screen.") + '</div></button>';
       }).join("");
       const providerNote = state.provider && state.provider.message ? state.provider.message : "A number provider is not connected.";
-      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><section class="card"><h1>Start a bait session</h1><p class="muted">One session can use the fictional institution, an optional Windows machine, and a phone number together. Type a persona name or generate one. Leave the bank username and password blank to generate them.</p><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div><h2 style="margin-top:24px">Institution</h2><div class="stack" id="choices">' + cards + '</div><h2 style="margin-top:24px">Persona</h2><p class="muted">Generation is optional. A typed name is saved on the session the same way as a generated name.</p><div class="row"><label class="grow"><span>Display name</span><input id="persona-name" maxlength="80" autocomplete="off" placeholder="Type a name or generate one"></label><button class="btn btn-secondary" id="generate-persona" type="button">Generate persona</button></div><div class="grid-2"><label><span>Occupation</span><input id="persona-occupation" maxlength="80"></label><label class="field-short"><span>Member number</span><input id="persona-member" maxlength="32"></label></div><div class="grid-2"><label><span>Address</span><input id="persona-address" maxlength="160"></label><label class="field-short"><span>Phone alias</span><input id="persona-alias" maxlength="32"><small class="hint">Fictional persona phone, such as 555-0148.</small></label></div><h2 style="margin-top:24px">Bank sign-in</h2><div class="grid-2"><label><span>Username</span><input id="bank-username" name="bankUsername" autocomplete="off" maxlength="32" placeholder="Generated if blank"></label><label><span>Password</span><span class="password-row"><input id="bank-password" name="bankPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="Generated if blank"><button class="btn btn-secondary" type="button" id="toggle-bank-password">Show</button></span><small class="hint">Use at least 10 characters when you set a password.</small></label></div><h2 style="margin-top:24px">Windows bait machine</h2><label class="check"><input id="use-machine" type="checkbox"><span>Request a Windows bait machine for this session<small class="hint">The Windows machine is not set up yet. This option does not start a computer.</small></span></label><h2 style="margin-top:24px">Phone number</h2><p class="muted">' + escapeHtml(providerNote) + ' Assigned numbers stay on this account. Live send and receive stay blocked until a provider is connected.</p><div class="stack" id="number-choices">' + numberChoices() + '</div><p class="error" id="start-error" hidden></p><div class="row" style="margin-top:24px"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div>';
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Start a bait session</h1><p class="muted">One session can use the fictional institution, an optional Windows machine, and a phone number together. Type a persona name or generate one. Leave the bank username and password blank to generate them.</p></div></div><div class="start-grid"><div class="stack"><section class="card"><h2>Bait tool</h2><div class="stack" id="tool-choices">' + catalogCards(true) + '</div></section><section class="card"><h2>Institution</h2><div class="stack" id="choices">' + cards + '</div></section><section class="card"><h2>Windows bait machine</h2><label class="check"><input id="use-machine" type="checkbox"><span>Request a Windows bait machine for this session<small class="hint">The Windows machine is not set up yet. This option does not start a computer.</small></span></label></section></div><div class="stack start-fields"><section class="card"><h2>Persona</h2><p class="muted">Generation is optional. A typed name is saved on the session the same way as a generated name.</p><div class="row"><label class="grow"><span>Display name</span><input id="persona-name" maxlength="80" autocomplete="off" placeholder="Type a name or generate one"></label><button class="btn btn-secondary" id="generate-persona" type="button">Generate persona</button></div><div class="grid-2"><label><span>Occupation</span><input id="persona-occupation" maxlength="80"></label><label class="field-short"><span>Member number</span><input id="persona-member" maxlength="32"></label></div><div class="grid-2"><label><span>Address</span><input id="persona-address" maxlength="160"></label><label class="field-short"><span>Phone alias</span><input id="persona-alias" maxlength="32"><small class="hint">Fictional persona phone, such as 555-0148.</small></label></div></section><section class="card"><h2>Bank sign-in</h2><p class="muted">Leave these blank to generate a username and password for the bait.</p><label><span>Username</span><input id="bank-username" name="bankUsername" autocomplete="off" maxlength="32" placeholder="Generated if blank"></label><label><span>Password</span><span class="password-row"><input id="bank-password" name="bankPassword" type="password" autocomplete="new-password" maxlength="64" placeholder="Generated if blank"><button class="btn btn-secondary" type="button" id="toggle-bank-password">Show</button></span><small class="hint">Use at least 10 characters when you set a password.</small></label></section><section class="card"><h2>Phone number</h2><p class="muted">' + escapeHtml(providerNote) + ' Assigned numbers stay on this account. Live send and receive stay blocked until a provider is connected.</p><div class="stack" id="number-choices">' + numberChoices() + '</div></section><section class="card"><p class="error" id="start-error" hidden></p><div class="row"><button class="btn btn-secondary" id="cancel" type="button">Cancel</button><button class="btn btn-primary" id="create" type="button">Create session</button></div></section></div></div></div>';
       document.getElementById("back").onclick = renderHome;
       document.getElementById("cancel").onclick = renderHome;
       let selectedTool = firstAvailable && firstAvailable.id;
@@ -976,12 +1035,14 @@ export function dashboardHtml(): string {
     }
 
     function renderSession() {
+      setWho();
+      setNav("session");
       const session = state.current;
       const ledger = state.ledger;
       const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname.endsWith(".workers.dev");
       const helper = function (os) { return "/helpers/hosts?os=" + os + "&institution=" + encodeURIComponent(session.institutionId || "") + (local ? "&local=1" : ""); };
       if (!ledger) {
-        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Persona, documents, notes, the timeline, numbers, and evidence stay on this workspace.</p></section>' + toolsBlock() + machineBlock() + smsBlock(false) + personaBlock(false) + documentsBlock() + notesBlock(true) + evidenceBlock() + portalEventsBlock() + exportBlock() + timelineBlock() + '</div>';
+        app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Persona, documents, notes, the timeline, numbers, and evidence stay on this workspace.</p></section><div class="session-grid"><div class="stack">' + toolsBlock() + machineBlock() + smsBlock(false) + personaBlock(false) + documentsBlock() + '</div><div class="stack">' + notesBlock(true) + timelineBlock() + exportBlock() + '</div></div><div class="pair-grid">' + evidenceBlock() + portalEventsBlock() + '</div></div>';
         document.getElementById("back").onclick = loadHome;
         bindNotes();
         bindEvidence();
@@ -996,21 +1057,23 @@ export function dashboardHtml(): string {
       const revokeBlock = state.confirmRevoke
         ? '<section class="card"><h2>Revoke this session?</h2><p>The portal will stop opening. This cannot be undone.</p><div class="confirm"><button class="btn btn-secondary" id="cancel-revoke" type="button">Cancel</button><button class="btn btn-danger" id="confirm-revoke" type="button">Revoke session</button></div></section>'
         : "";
-      app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname) + ' · ' + chip(session.status) + '</p></div><button class="btn btn-secondary" id="revoke" type="button">Revoke session</button></div>' +
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname) + ' · ' + chip(session.status) + '</p></div><button class="btn btn-secondary" id="revoke" type="button">Revoke session</button></div>' +
         revokeBlock +
+        '<div class="session-grid"><div class="stack">' +
+        '<section class="card"><h2>Bank sign-in</h2><p>Give the bait these credentials. The fictional bank site uses this username and password. The password is not placed in a URL.</p><p>Portal: <a href="https://' + escapeHtml(session.hostname) + '/">' + escapeHtml(session.hostname) + '</a></p><p><span class="muted">Username</span><br><span class="credential-value" id="bank-username-value">' + escapeHtml(state.bankUsername) + '</span></p><p><span class="muted">Password</span><br><span class="credential-value" id="bank-password-value">' + escapeHtml(state.bankPassword) + '</span></p><div class="row"><button class="btn btn-secondary" id="copy-username" type="button">Copy username</button><button class="btn btn-secondary" id="copy-password" type="button">Copy password</button><button class="btn btn-secondary" id="generate-credentials" type="button">Generate new username and password</button></div><form id="credential-form" style="margin-top:24px"><div class="grid-2"><label><span>Set username</span><input name="bankUsername" maxlength="32" value="' + escapeHtml(state.bankUsername) + '" required></label><label><span>Set password</span><span class="password-row"><input id="set-bank-password" name="bankPassword" type="password" maxlength="64" value="' + escapeHtml(state.bankPassword) + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle-set-password">Show</button></span></label></div><p class="error" id="credential-error" hidden></p><p class="ok" id="credential-ok" hidden></p><button class="btn btn-primary" type="submit">Save bank sign-in</button></form></section>' +
         toolsBlock() +
         machineBlock() +
         smsBlock(true) +
         personaBlock(true) +
         documentsBlock() +
-        '<section class="card"><h2>Bank sign-in</h2><p>Give the bait these credentials. The fictional bank site uses this username and password. The password is not placed in a URL.</p><p>Portal: <a href="https://' + escapeHtml(session.hostname) + '/">' + escapeHtml(session.hostname) + '</a></p><p><span class="muted">Username</span><br><span class="credential-value" id="bank-username-value">' + escapeHtml(state.bankUsername) + '</span></p><p><span class="muted">Password</span><br><span class="credential-value" id="bank-password-value">' + escapeHtml(state.bankPassword) + '</span></p><div class="row"><button class="btn btn-secondary" id="copy-username" type="button">Copy username</button><button class="btn btn-secondary" id="copy-password" type="button">Copy password</button><button class="btn btn-secondary" id="generate-credentials" type="button">Generate new username and password</button></div><form id="credential-form" style="margin-top:24px"><div class="grid-2"><label><span>Set username</span><input name="bankUsername" maxlength="32" value="' + escapeHtml(state.bankUsername) + '" required></label><label><span>Set password</span><span class="password-row"><input id="set-bank-password" name="bankPassword" type="password" maxlength="64" value="' + escapeHtml(state.bankPassword) + '" required minlength="10"><button class="btn btn-secondary" type="button" id="toggle-set-password">Show</button></span></label></div><p class="error" id="credential-error" hidden></p><p class="ok" id="credential-ok" hidden></p><button class="btn btn-primary" type="submit">Save bank sign-in</button></form></section>' +
         '<section class="card"><h2>Hosts file</h2><p>Map this session’s fictional hostnames on the bait machine only. Download the helper for that computer, then run it.</p><div class="row"><a class="btn btn-secondary" href="' + helper("windows") + '">Download Windows helper</a><a class="btn btn-secondary" href="' + helper("macos") + '">Download macOS helper</a><a class="btn btn-secondary" href="' + helper("linux") + '">Download Linux helper</a></div><p class="muted" style="margin-top:16px">Windows: run the PowerShell file as Administrator. macOS and Linux: run <code>sudo bash backfire-hosts.sh</code>.</p></section>' +
+        '</div><div class="stack">' +
         notesBlock(false) +
-        evidenceBlock() +
-        portalEventsBlock() +
-        exportBlock() +
         timelineBlock() +
-        '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the ' + escapeHtml(session.institutionName || "institution") + ' portal after the bait signs in. Member name and number come from the persona kit and update it when you save.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
+        exportBlock() +
+        '</div></div>' +
+        '<div class="pair-grid">' + evidenceBlock() + portalEventsBlock() + '</div>' +
+        '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the ' + escapeHtml(session.institutionName || "institution") + ' portal after the bait signs in. Member name and number come from the persona kit and update it when you save.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-secondary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
       document.getElementById("back").onclick = loadHome;
       bindNotes();
       bindEvidence();
@@ -1133,6 +1196,10 @@ export function dashboardHtml(): string {
         }
       };
     }
+
+    document.getElementById("nav-home").onclick = function () { if (state.user) loadHome(); };
+    document.getElementById("nav-start").onclick = function () { if (state.user) renderStart(); };
+    document.getElementById("nav-brand").onclick = function (event) { event.preventDefault(); if (state.user) loadHome(); else renderAuth(); };
 
     async function boot() {
       try {
