@@ -228,8 +228,6 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     createdAt,
     expiresAt,
     ledger: seedInstitutionLedger(institution.id, createdAt),
-    mailHostname: institution.mailHostname,
-    helpHostname: institution.helpHostname,
   });
 
   await userAccount(env, authed.profile.userId).addSession({
@@ -325,8 +323,6 @@ export async function handleGetSession(
       institutionName: institution?.name ?? owned.meta.institutionId,
       hostname: institution?.primaryHostname ?? owned.meta.hostname,
       hostnames: institution?.currentHostnames ?? [owned.meta.hostname],
-      mailHostname: institution?.mailHostname ?? "",
-      helpHostname: institution?.helpHostname ?? "",
       bankUsername: credentials?.username ?? owned.meta.bankUsername,
       bankPassword: credentials?.password ?? "",
     }),

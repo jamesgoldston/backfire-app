@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { hashToken, randomToken, tokensMatch, verifyPassword } from "./crypto";
-import { BAIT_SUPPORT_TOOL_ID, BAIT_WEBMAIL_TOOL_ID, FAKE_INSTITUTION_TOOL_ID } from "./tools";
+import { FAKE_INSTITUTION_TOOL_ID } from "./tools";
 import type {
   BaitLedger,
   BaitSessionMeta,
@@ -283,30 +283,6 @@ export class BaitSession extends DurableObject<Env> {
     );
   }
 
-  private attachBaitSiteTools(
-    institutionId: string,
-    mailHostname: string,
-    helpHostname: string,
-    status: SessionToolStatus,
-  ): void {
-    this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO tools (tool_id, kind, status, config_json)
-       VALUES (?, ?, ?, ?)`,
-      BAIT_WEBMAIL_TOOL_ID,
-      BAIT_WEBMAIL_TOOL_ID,
-      status,
-      JSON.stringify({ institutionId, hostname: mailHostname }),
-    );
-    this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO tools (tool_id, kind, status, config_json)
-       VALUES (?, ?, ?, ?)`,
-      BAIT_SUPPORT_TOOL_ID,
-      BAIT_SUPPORT_TOOL_ID,
-      status,
-      JSON.stringify({ institutionId, hostname: helpHostname }),
-    );
-  }
-
   private ensureWorkspace(row: MetaRow): void {
     const toolCount =
       this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM tools").toArray()[0]?.n ?? 0;
@@ -351,8 +327,6 @@ export class BaitSession extends DurableObject<Env> {
     createdAt: number;
     expiresAt: number;
     ledger: SeedLedger;
-    mailHostname?: string;
-    helpHostname?: string;
   }): Promise<BaitSessionMeta> {
     this.ctx.storage.sql.exec(
       `INSERT INTO meta (
@@ -398,9 +372,6 @@ export class BaitSession extends DurableObject<Env> {
     }
     this.writePersona(seedSessionPersona(input.ledger.member));
     this.attachInstitutionTool(input.institutionId, input.hostname, "attached");
-    if (input.mailHostname && input.helpHostname) {
-      this.attachBaitSiteTools(input.institutionId, input.mailHostname, input.helpHostname, "attached");
-    }
     this.appendTimeline("session_created", "Session created", input.createdAt);
     await this.ctx.storage.setAlarm(input.expiresAt);
     return {
@@ -782,6 +753,7 @@ export class BaitSession extends DurableObject<Env> {
     return this.ctx.storage.sql
       .exec<ToolRow>("SELECT tool_id, kind, status, config_json FROM tools ORDER BY tool_id")
       .toArray()
+      .filter((row) => row.kind !== "bait-webmail" && row.kind !== "bait-support")
       .map((row) => ({
         toolId: row.tool_id,
         kind: row.kind,

@@ -12,10 +12,6 @@ export type Institution = {
   currentHostnames: string[];
   futureHostnames: string[];
   portalHostnames: string[];
-  mailHostname: string;
-  helpHostname: string;
-  futureMailHostname: string;
-  futureHelpHostname: string;
   primaryHostname: string;
   cookieDomain: string;
   futureCookieDomain: string;
@@ -30,16 +26,9 @@ function defineInstitution(
   > & { label: string; futureApex: string },
 ): Institution {
   const primaryHostname = `${institution.label}.backfire.app`;
-  const mailHostname = `mail.${institution.label}.backfire.app`;
-  const helpHostname = `help.${institution.label}.backfire.app`;
   const futureApex = institution.futureApex;
-  const futureHostnames = [
-    futureApex,
-    `www.${futureApex}`,
-    `mail.${futureApex}`,
-    `help.${futureApex}`,
-  ];
-  const currentHostnames = [primaryHostname, mailHostname, helpHostname];
+  const futureHostnames = [futureApex, `www.${futureApex}`];
+  const currentHostnames = [primaryHostname];
   return {
     id: institution.id,
     name: institution.name,
@@ -50,10 +39,6 @@ function defineInstitution(
     futureHostnames,
     hostnames: [...currentHostnames, ...futureHostnames],
     portalHostnames: [primaryHostname, futureApex, `www.${futureApex}`],
-    mailHostname,
-    helpHostname,
-    futureMailHostname: `mail.${futureApex}`,
-    futureHelpHostname: `help.${futureApex}`,
     primaryHostname,
     cookieDomain: primaryHostname,
     futureCookieDomain: futureApex,
@@ -123,21 +108,6 @@ export function institutionForHost(host: string): Institution | null {
   return INSTITUTION_BY_HOST.get(host.toLowerCase()) ?? null;
 }
 
-export function baitSiteKind(host: string): "portal" | "mail" | "help" | null {
-  const institution = institutionForHost(host);
-  if (!institution) {
-    return null;
-  }
-  const hostname = host.toLowerCase();
-  if (hostname === institution.mailHostname || hostname === institution.futureMailHostname) {
-    return "mail";
-  }
-  if (hostname === institution.helpHostname || hostname === institution.futureHelpHostname) {
-    return "help";
-  }
-  return "portal";
-}
-
 export function allBaitHostnames(): string[] {
   return listInstitutions().flatMap((institution) => institution.hostnames);
 }
@@ -164,8 +134,6 @@ export function publicInstitution(institution: Institution) {
     name: institution.name,
     hostname: institution.primaryHostname,
     hostnames: institution.currentHostnames,
-    mailHostname: institution.mailHostname,
-    helpHostname: institution.helpHostname,
     kind: institution.kind,
     summary: institution.summary,
   };

@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  COPPERVALE_MAIL_ORIGIN,
   COPPERVALE_ORIGIN,
   DASHBOARD_ORIGIN,
-  HEARTHWELL_HELP_ORIGIN,
-  HEARTHWELL_MAIL_ORIGIN,
-  WISPWELL_HELP_ORIGIN,
+  REMOVED_MAIL_HELP_ORIGINS,
   WISPWELL_ORIGIN,
   createSession,
   expectBlank404,
@@ -41,8 +38,20 @@ async function startOwnedSession(email: string, institutionId = "hearthwell") {
   return { user, session };
 }
 
+function expectWhiteLabelBankHtml(html: string, institutionName: string) {
+  expect(html).toContain(institutionName);
+  expect(html).not.toContain("Backfire");
+  expect(html).not.toContain("Operator console");
+  expect(html).not.toContain("fictional");
+  expect(html).not.toContain("bait session");
+  expect(html).not.toContain("Inbox");
+  expect(html).not.toContain("mail.");
+  expect(html).not.toContain("help.");
+  expect(html).not.toMatch(/href="[^"]*(mail|help)\./);
+}
+
 describe("Institution catalog", () => {
-  it("lists Hearthwell, Coppervale, and Wispwell", async () => {
+  it("lists Hearthwell, Coppervale, and Wispwell bank hosts only", async () => {
     const user = await signup("institutions@example.com");
     const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/institutions`, { cookie: user.cookie });
     expect(response.status).toBe(200);
@@ -62,18 +71,14 @@ describe("Institution catalog", () => {
     ]);
     expect(body.institutions.flatMap((item) => item.hostnames ?? [])).toEqual([
       "hearthwell.backfire.app",
-      "mail.hearthwell.backfire.app",
-      "help.hearthwell.backfire.app",
       "coppervale.backfire.app",
-      "mail.coppervale.backfire.app",
-      "help.coppervale.backfire.app",
       "wispwell.backfire.app",
-      "mail.wispwell.backfire.app",
-      "help.wispwell.backfire.app",
     ]);
     expect(JSON.stringify(body)).not.toContain("hearthwellcu.com");
     expect(JSON.stringify(body)).not.toContain("coppervalecu.com");
     expect(JSON.stringify(body)).not.toContain("wispwellbank.com");
+    expect(JSON.stringify(body)).not.toContain("mail.");
+    expect(JSON.stringify(body)).not.toContain("help.");
   });
 });
 
@@ -86,14 +91,6 @@ describe("Coppervale and Wispwell sign-in", () => {
     const wispwellAccounts = await portalGet("/accounts", undefined, WISPWELL_ORIGIN);
     expect(wispwellAccounts.status).toBe(303);
     expect(wispwellAccounts.headers.get("location")).toBe("/");
-
-    const coppervaleMail = await portalGet("/", undefined, COPPERVALE_MAIL_ORIGIN);
-    expect(coppervaleMail.status).toBe(200);
-    expect(await coppervaleMail.text()).toContain("Coppervale Inbox");
-
-    const wispwellHelp = await portalGet("/", undefined, WISPWELL_HELP_ORIGIN);
-    expect(wispwellHelp.status).toBe(200);
-    expect(await wispwellHelp.text()).toContain("Wispwell Help");
 
     await expectBlank404(await workerFetch("https://online.coppervalecu.com/"));
     await expectBlank404(await workerFetch("https://online.wispwellbank.com/"));
@@ -112,7 +109,10 @@ describe("Coppervale and Wispwell sign-in", () => {
     expect(loginHtml).toContain("Member sign in");
     expect(loginHtml).toContain("Username");
     expect(loginHtml).not.toContain("Hearthwell Credit Union");
-    expect(loginHtml).not.toContain("Operator console");
+    expectWhiteLabelBankHtml(loginHtml, "Coppervale Credit Union");
+    expect(loginHtml).toContain(
+      "By signing in you acknowledge that Coppervale Credit Union is not a licensed financial institution.",
+    );
 
     const failed = await portalLogin(session.bankUsername, "wrong-password", COPPERVALE_ORIGIN);
     expect(failed.status).toBe(401);
@@ -124,10 +124,11 @@ describe("Coppervale and Wispwell sign-in", () => {
     expect(accountsHtml).toContain("Jordan Hale");
     expect(accountsHtml).toContain("Copper Checking");
     expect(accountsHtml).not.toContain("Everyday Checking");
+    expectWhiteLabelBankHtml(accountsHtml, "Coppervale Credit Union");
+    expect(accountsHtml).toContain(
+      "Coppervale Credit Union is not a licensed credit union. Balances shown here are not deposits and cannot be withdrawn.",
+    );
 
-    const mailLogin = await portalGet("/", portalCookie, COPPERVALE_MAIL_ORIGIN);
-    expect(mailLogin.status).toBe(200);
-    expect(await mailLogin.text()).toContain("Coppervale Inbox");
     const futureLogin = await portalGet("/", undefined, "https://www.coppervalecu.com");
     expect(futureLogin.status).toBe(200);
     expect(await futureLogin.text()).toContain("Coppervale Credit Union");
@@ -142,6 +143,7 @@ describe("Coppervale and Wispwell sign-in", () => {
     expect(loginHtml).toContain("Wispwell Bank");
     expect(loginHtml).toContain("Customer sign in");
     expect(loginHtml).toContain("Username");
+    expectWhiteLabelBankHtml(loginHtml, "Wispwell Bank");
 
     const portalCookie = await signInPortal(session.bankUsername, session.bankPassword, WISPWELL_ORIGIN);
     const accounts = await portalGet("/accounts", portalCookie, WISPWELL_ORIGIN);
@@ -149,43 +151,63 @@ describe("Coppervale and Wispwell sign-in", () => {
     const accountsHtml = await accounts.text();
     expect(accountsHtml).toContain("Morgan Ellis");
     expect(accountsHtml).toContain("Primary Checking");
+    expect(accountsHtml).toContain(
+      "Wispwell Bank is not a licensed bank. Balances shown here are not deposits and cannot be withdrawn.",
+    );
   });
 });
 
-describe("Credential-gated bait sites", () => {
-  it("shows inbox and help sign-in without a portal cookie", async () => {
-    await startOwnedSession("bait-gate@example.com");
-    const mailLogin = await portalGet("/", undefined, HEARTHWELL_MAIL_ORIGIN);
-    expect(mailLogin.status).toBe(200);
-    expect(await mailLogin.text()).toContain("Hearthwell Inbox");
-    const helpLogin = await portalGet("/", undefined, HEARTHWELL_HELP_ORIGIN);
-    expect(helpLogin.status).toBe(200);
-    expect(await helpLogin.text()).toContain("Hearthwell Help");
+describe("White-label bank pages", () => {
+  it("keeps quiet not-a-real-bank wording and no Backfire branding on Hearthwell", async () => {
+    const { session } = await startOwnedSession("white-label@example.com");
+    const loginPage = await portalGet("/");
+    expect(loginPage.status).toBe(200);
+    const loginHtml = await loginPage.text();
+    expectWhiteLabelBankHtml(loginHtml, "Hearthwell Credit Union");
+    expect(loginHtml).toContain(
+      "By signing in you acknowledge that Hearthwell Credit Union is not a licensed financial institution.",
+    );
+    expect(loginHtml).not.toContain("this is fake");
+
+    const portalCookie = await signInPortal(session.bankUsername, session.bankPassword);
+    const accounts = await portalGet("/accounts", portalCookie);
+    const accountsHtml = await accounts.text();
+    expectWhiteLabelBankHtml(accountsHtml, "Hearthwell Credit Union");
+    expect(accountsHtml).toContain(
+      "This available balance is a display figure. It is not a deposit at a licensed financial institution.",
+    );
+    expect(accountsHtml).toContain(
+      "Hearthwell Credit Union is not a licensed credit union. Balances shown here are not deposits and cannot be withdrawn.",
+    );
+
+    const account = await portalGet("/accounts/chk-1001", portalCookie);
+    const accountHtml = await account.text();
+    expectWhiteLabelBankHtml(accountHtml, "Hearthwell Credit Union");
+    expect(accountHtml).toContain(
+      "This available balance is a display figure. It is not a deposit at a licensed financial institution.",
+    );
+
+    const transfer = await portalGet("/transfer", portalCookie);
+    const transferHtml = await transfer.text();
+    expectWhiteLabelBankHtml(transferHtml, "Hearthwell Credit Union");
+    expect(transferHtml).toContain(
+      "Transfers on this site do not move funds at a licensed bank or credit union.",
+    );
   });
 
-  it("opens the member inbox and support desk with the same username and password", async () => {
-    const { session } = await startOwnedSession("bait-sites@example.com");
-    const mailCookie = await signInPortal(session.bankUsername, session.bankPassword, HEARTHWELL_MAIL_ORIGIN);
-    const inbox = await portalGet("/", mailCookie, HEARTHWELL_MAIL_ORIGIN);
-    expect(inbox.status).toBe(200);
-    const inboxHtml = await inbox.text();
-    expect(inboxHtml).toContain("Hearthwell Inbox");
-    expect(inboxHtml).toContain("Welcome to Hearthwell online access");
-    expect(inboxHtml).not.toContain("Operator console");
-
-    const helpCookie = await signInPortal(session.bankUsername, session.bankPassword, HEARTHWELL_HELP_ORIGIN);
-    const tickets = await portalGet("/", helpCookie, HEARTHWELL_HELP_ORIGIN);
-    expect(tickets.status).toBe(200);
-    const ticketsHtml = await tickets.text();
-    expect(ticketsHtml).toContain("Hearthwell Help");
-    expect(ticketsHtml).toContain("Question about a held transfer");
+  it("does not serve mail or help hosts", async () => {
+    await startOwnedSession("removed-mail-help@example.com");
+    for (const origin of REMOVED_MAIL_HELP_ORIGINS) {
+      await expectBlank404(await workerFetch(`${origin}/`));
+    }
   });
 
-  it("does not serve bait-site HTML on backfire.app", async () => {
+  it("does not serve bank HTML on backfire.app", async () => {
     const dashboard = await workerFetch(`${DASHBOARD_ORIGIN}/`);
     expect(dashboard.status).toBe(200);
     const html = await dashboard.text();
     expect(html).toContain("Sign in to Backfire");
+    expect(html).toContain("fictional institution");
     expect(html).not.toContain("Hearthwell Inbox");
     expect(html).not.toContain("Coppervale Credit Union");
     expect(html).not.toContain("Wispwell Bank");
