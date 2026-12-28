@@ -1,0 +1,40 @@
+import type { BaitToolCatalogItem } from "./types";
+
+export const FAKE_INSTITUTION_TOOL_ID = "fake-institution";
+
+export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
+  {
+    id: FAKE_INSTITUTION_TOOL_ID,
+    name: "Fake institution",
+    summary: "Token-gated fictional credit union portal. Hearthwell Credit Union is the first template.",
+    availability: "available",
+  },
+  {
+    id: "evidence",
+    name: "Evidence capture",
+    summary: "Operator uploads and a portal event log. Not available in this console yet.",
+    availability: "unavailable",
+  },
+  {
+    id: "persona",
+    name: "Persona kit",
+    summary: "Fictional bait identity reused across tools. Not available in this console yet.",
+    availability: "unavailable",
+  },
+  {
+    id: "calls",
+    name: "Call handling",
+    summary: "Inbound bait numbers answered from the console. Not available in this console yet.",
+    availability: "unavailable",
+  },
+  {
+    id: "machine",
+    name: "Bait machine",
+    summary: "Isolated Windows host the operator controls. Not available in this console yet.",
+    availability: "unavailable",
+  },
+];
+
+export function getCatalogTool(id: string): BaitToolCatalogItem | null {
+  return BAIT_TOOL_CATALOG.find((item) => item.id === id) ?? null;
+}
