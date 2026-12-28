@@ -13,6 +13,7 @@ import { handleHostsHelper } from "./hosts-helper";
 import { isDashboardHost, isPortalHost, requestHost } from "./hosts";
 import { htmlResponse } from "./html";
 import { blankNotFound, jsonError } from "./http";
+import { handleDownloadDocument, handleUpdatePersona } from "./persona";
 import { handlePortal } from "./portal";
 import {
   handleAddNote,
@@ -42,16 +43,28 @@ function matchAdminUserPath(pathname: string): { userId: string; action: string 
 
 function matchSessionPath(
   pathname: string,
-): { sessionId: string; action: string | null; evidenceId: string | null } | null {
+): { sessionId: string; action: string | null; evidenceId: string | null; documentKind: string | null } | null {
   const evidence = pathname.match(/^\/api\/sessions\/([^/]+)\/evidence\/([^/]+)$/);
   if (evidence) {
     return {
       sessionId: decodeURIComponent(evidence[1] ?? ""),
       action: "evidence-item",
       evidenceId: decodeURIComponent(evidence[2] ?? ""),
+      documentKind: null,
     };
   }
-  const match = pathname.match(/^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock|notes|evidence|export))?$/);
+  const document = pathname.match(/^\/api\/sessions\/([^/]+)\/documents\/([^/]+)$/);
+  if (document) {
+    return {
+      sessionId: decodeURIComponent(document[1] ?? ""),
+      action: "document-item",
+      evidenceId: null,
+      documentKind: decodeURIComponent(document[2] ?? ""),
+    };
+  }
+  const match = pathname.match(
+    /^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock|notes|evidence|export|persona))?$/,
+  );
   if (!match) {
     return null;
   }
@@ -59,6 +72,7 @@ function matchSessionPath(
     sessionId: decodeURIComponent(match[1] ?? ""),
     action: match[2] ?? null,
     evidenceId: null,
+    documentKind: null,
   };
 }
 
@@ -129,6 +143,12 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
     }
     if (request.method === "GET" && sessionPath.action === "export") {
       return handleExportSession(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "PUT" && sessionPath.action === "persona") {
+      return handleUpdatePersona(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "GET" && sessionPath.action === "document-item" && sessionPath.documentKind) {
+      return handleDownloadDocument(request, env, sessionPath.sessionId, sessionPath.documentKind);
     }
   }
 

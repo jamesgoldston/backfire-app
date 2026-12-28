@@ -8,7 +8,7 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, operator-owned evidence capture, and hosts-file helpers. Admins manage member accounts from that same signed-in console.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. This revision adds email/password accounts, dashboard session cookies, bait-session creation, hashed portal tokens, the hostname directory, an admin role, the Hearthwell Credit Union portal UI, an operator console with a bait-tool catalog, session workspace, private notes, a session timeline, operator-owned evidence capture, fictional persona kits, generated bait documents, and hosts-file helpers. Admins manage member accounts from that same signed-in console.
 
 ## Surfaces
 
@@ -19,10 +19,12 @@ The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are i
 
 - Signup, login, and logout use email and password. Passwords are hashed with PBKDF2-SHA-256 in the Worker.
 - Successful login sets an HttpOnly session cookie. On `backfire.app` the cookie is scoped to that domain.
-- Dashboard APIs require that cookie and only touch the signed-in user's bait sessions, notes, timeline, and evidence.
-- `GET /api/tools` returns the bait-tool catalog. Fake institution and evidence capture are available.
-- `POST /api/sessions` creates a Hearthwell Credit Union session, seeds a fictional member ledger, mints hashed portal and unlock tokens, attaches the Fake institution tool, records a session-created timeline event, and registers institution hostnames in the Directory Durable Object.
-- `GET /api/sessions/:id` returns the session workspace: status, attached tools, notes, timeline, evidence metadata, portal events, and the ledger while the session is active.
+- Dashboard APIs require that cookie and only touch the signed-in user's bait sessions, notes, timeline, evidence, persona, and bait documents.
+- `GET /api/tools` returns the bait-tool catalog. Fake institution, evidence capture, and persona kits are available.
+- `POST /api/sessions` creates a Hearthwell Credit Union session, seeds a fictional member ledger and persona kit, mints hashed portal and unlock tokens, attaches the Fake institution tool, records a session-created timeline event, and registers institution hostnames in the Directory Durable Object.
+- `GET /api/sessions/:id` returns the session workspace: status, attached tools, persona, bait documents, notes, timeline, evidence metadata, portal events, and the ledger while the session is active.
+- `PUT /api/sessions/:id/persona` saves the fictional display name, address, occupation, member number, and phone alias, and reuses the name and member number on the Hearthwell ledger.
+- `GET /api/sessions/:id/documents/:kind` downloads a generated welcome letter, statement PDF, invoice, or shipping notice. The files are original fictional layouts, marked fictional in the console, and are not valid identity documents.
 - `POST /api/sessions/:id/notes` stores a private operator note on a session the signed-in user owns.
 - `POST /api/sessions/:id/evidence` uploads a screenshot, chat log, or PDF to R2 under `users/{userId}/sessions/{sessionId}/`. The upload endpoint is rate-limited.
 - `GET /api/sessions/:id/evidence/:evidenceId` downloads one evidence file. The request needs the dashboard cookie. There are no public evidence URLs.
@@ -34,7 +36,7 @@ The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are i
 - Bait sessions expire after 12 hours by default and can be revoked.
 - Login and unlock endpoints are rate-limited.
 - Signed-in users can download hosts-file helpers from `/helpers/hosts?os=windows|macos|linux`.
-- `npm test` runs the Phase 1 gate and isolation checks plus console workspace and evidence checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows Hearthwell, one session cannot read another session's ledger, notes, or evidence, evidence downloads require the dashboard cookie, and the dashboard is not served on the institution host.
+- `npm test` runs the Phase 1 gate and isolation checks plus console workspace, evidence, persona, and admin-console checks: unauthenticated and wrong-token portal requests return a blank 404, a valid token shows Hearthwell, one session cannot read another session's ledger, notes, evidence, persona, or bait documents, evidence and document downloads require the dashboard cookie, there is no separate `/admin` page, and the dashboard is not served on the institution host.
 
 ## Admin
 
@@ -47,4 +49,5 @@ Admins sign in on the operator console like every other user. The console then s
 - Fictional institution names and original UI only
 - No real money movement; ledgers live only in the bait session
 - Bank HTML is served only with a valid session token. Missing or invalid tokens return a blank 404 with `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+- Persona kits and generated bait documents stay inside the owning session. They use original fictional layouts and are not valid identity documents.
 - ScambaitToolkit stays inside Windows VMs and is never uploaded here

@@ -101,6 +101,10 @@ export function dashboardHtml(): string {
     .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
     .grow { flex: 1; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .field-short { max-width: 240px; }
+    .doc-table td.file, .doc-table th.file { min-width: 160px; overflow-wrap: anywhere; }
+    .doc-table td.action, .doc-table th.action { white-space: nowrap; }
+    .doc-table .file-mark { display: none; }
     a { color: var(--brand); }
     .unlock-url { word-break: break-all; }
     .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
@@ -117,8 +121,12 @@ export function dashboardHtml(): string {
     @media (max-width: 860px) {
       .split, .metrics, .grid-2, .tx-row, .account-row, .catalog, .timeline li { grid-template-columns: 1fr; }
       header, main { padding-left: 16px; padding-right: 16px; }
+      .field-short { max-width: none; }
       .evidence-table .col-type, .evidence-table .col-size, .evidence-table .col-added { display: none; }
       .evidence-table .file-when { display: inline; }
+      .doc-table td.file, .doc-table th.file { min-width: 0; }
+      .doc-table .col-mark { display: none; }
+      .doc-table .file-mark { display: inline; }
     }
   </style>
 </head>
@@ -143,6 +151,8 @@ export function dashboardHtml(): string {
       attachedTools: [],
       evidence: [],
       portalEvents: [],
+      persona: null,
+      documents: [],
       unlockUrl: "",
       confirmRevoke: false,
       adminUsers: [],
@@ -388,9 +398,9 @@ export function dashboardHtml(): string {
       const rows = state.sessions.map(function (session) {
         return '<tr><td>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td>' + chip(session.status) + '</td><td class="num">' + escapeHtml(formatWhen(session.createdAt)) + '</td><td><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
       }).join("");
-      const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
+      const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep a persona kit, notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
       const headerAction = state.sessions.length ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
-      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Notes and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution and evidence capture are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section>' + adminUsersSection() + '</div>';
+      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, and persona kits are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section>' + adminUsersSection() + '</div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
@@ -426,7 +436,7 @@ export function dashboardHtml(): string {
         const error = document.getElementById("start-error");
         if (selectedTool !== "fake-institution") {
           error.hidden = false;
-          error.textContent = "Choose Fake institution to start this session. Evidence capture is added in the workspace after the session exists.";
+          error.textContent = "Choose Fake institution to start this session. Persona kits and Evidence capture are added in the workspace after the session exists.";
           return;
         }
         const result = await api("/api/sessions", { method: "POST", body: JSON.stringify({ institutionId: selected }) });
@@ -457,6 +467,8 @@ export function dashboardHtml(): string {
       state.attachedTools = result.data.tools || [];
       state.evidence = result.data.evidence || [];
       state.portalEvents = result.data.portalEvents || [];
+      state.persona = result.data.persona || null;
+      state.documents = result.data.documents || [];
       state.unlockUrl = unlockUrl || "";
       state.confirmRevoke = false;
       renderSession();
@@ -475,7 +487,7 @@ export function dashboardHtml(): string {
         return '<li><span class="muted">' + escapeHtml(formatWhen(event.createdAt)) + '</span><span>' + escapeHtml(event.summary) + '</span></li>';
       }).join("");
       const empty = '<p class="muted">No timeline events yet.</p>';
-      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, evidence added, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
+      return '<section class="card"><h2>Timeline</h2><p class="muted">Session created, unlock used, portal login, ledger edit, persona saved, evidence added, and session revoked appear here.</p>' + (state.timeline.length ? '<ol class="timeline">' + items + '</ol>' : empty) + '</section>';
     }
 
     function formatBytes(value) {
@@ -548,6 +560,65 @@ export function dashboardHtml(): string {
       };
     }
 
+    function personaBlock(editable) {
+      const persona = state.persona;
+      if (!persona) {
+        return '<section class="card"><h2>Persona kit</h2><p>No fictional persona is stored on this session.</p><p class="muted">Reload the workspace. If the persona still does not appear, start a new session.</p></section>';
+      }
+      const intro = '<h2>Persona kit</h2><p class="muted">Fictional bait identity for this session. Display name and member number stay in sync with the Hearthwell ledger. This identity is not a real person.</p>';
+      if (!editable) {
+        return '<section class="card">' + intro + '<p><strong>' + escapeHtml(persona.displayName) + '</strong></p><p>' + escapeHtml(persona.address) + '</p><p>' + escapeHtml(persona.occupation) + ' · ' + escapeHtml(persona.phoneAlias) + '</p><p>Member ' + escapeHtml(persona.memberNumber) + '</p><p class="muted">This session is closed. The persona stays readable here.</p></section>';
+      }
+      return '<section class="card">' + intro + '<form id="persona-form" novalidate><div class="grid-2"><label><span>Display name</span><input name="displayName" maxlength="80" value="' + escapeHtml(persona.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" maxlength="32" value="' + escapeHtml(persona.memberNumber) + '" required></label></div><div class="grid-2"><label><span>Occupation</span><input name="occupation" maxlength="80" value="' + escapeHtml(persona.occupation) + '" required></label><label class="field-short"><span>Phone alias</span><input name="phoneAlias" maxlength="32" value="' + escapeHtml(persona.phoneAlias) + '" required><small class="hint">Fictional number for this session, such as 555-0148.</small></label></div><label><span>Address</span><input name="address" maxlength="160" value="' + escapeHtml(persona.address) + '" required></label><p class="error" id="persona-error" hidden></p><p class="ok" id="persona-ok" hidden></p><button class="btn btn-secondary" type="submit">Save persona</button></form></section>';
+    }
+
+    function documentsBlock() {
+      const rows = state.documents.map(function (item) {
+        return '<tr><td class="file">' + escapeHtml(item.title) + '<div class="muted">' + escapeHtml(item.filename) + '<span class="file-mark"> · Fictional</span></div></td><td class="col-mark"><span class="chip chip-warn">Fictional</span></td><td class="action"><a class="btn btn-quiet" href="/api/sessions/' + escapeHtml(state.current.sessionId) + '/documents/' + escapeHtml(item.kind) + '">Download PDF</a></td></tr>';
+      }).join("");
+      const empty = '<p>No bait documents are listed for this session.</p><p class="muted">Reload the workspace to generate the welcome letter, statement, invoice, and shipping notice from the persona kit.</p>';
+      return '<section class="card"><h2>Bait documents</h2><p class="muted">Original fictional layouts for the bait machine. They stay inside this session. They are not valid identity documents, and they do not copy a real bank, agency, or employer.</p>' + (state.documents.length ? '<div class="table-wrap"><table class="doc-table"><thead><tr><th class="file">Document</th><th class="col-mark">Mark</th><th class="action"></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section>';
+    }
+
+    function bindPersona() {
+      const form = document.getElementById("persona-form");
+      if (!form) return;
+      form.onsubmit = async function (event) {
+        event.preventDefault();
+        const error = document.getElementById("persona-error");
+        const ok = document.getElementById("persona-ok");
+        const next = {
+          displayName: String(form.displayName.value || "").trim(),
+          memberNumber: String(form.memberNumber.value || "").trim(),
+          occupation: String(form.occupation.value || "").trim(),
+          phoneAlias: String(form.phoneAlias.value || "").trim(),
+          address: String(form.address.value || "").trim()
+        };
+        if (!next.displayName || !next.memberNumber || !next.occupation || !next.phoneAlias || !next.address) {
+          error.hidden = false;
+          ok.hidden = true;
+          error.textContent = "Fill in every persona field before saving.";
+          return;
+        }
+        const result = await api("/api/sessions/" + state.current.sessionId + "/persona", {
+          method: "PUT",
+          body: JSON.stringify(next)
+        });
+        if (!result.response.ok) {
+          error.hidden = false;
+          ok.hidden = true;
+          error.textContent = result.data.error || "Could not save the persona.";
+          return;
+        }
+        await openSession(state.current.sessionId, state.unlockUrl);
+        const saved = document.getElementById("persona-ok");
+        if (saved) {
+          saved.hidden = false;
+          saved.textContent = "Persona saved. The Hearthwell ledger now uses this name and member number.";
+        }
+      };
+    }
+
     function toolsBlock() {
       const items = state.attachedTools.map(function (tool) {
         const name = tool.kind === "fake-institution" ? "Fake institution" : tool.kind;
@@ -588,7 +659,7 @@ export function dashboardHtml(): string {
       const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname.endsWith(".workers.dev");
       const helper = function (os) { return "/helpers/hosts?os=" + os + (local ? "&local=1" : ""); };
       if (!ledger) {
-        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Notes, the timeline, and evidence stay on this workspace.</p></section>' + toolsBlock() + notesBlock(true) + evidenceBlock() + portalEventsBlock() + exportBlock() + timelineBlock() + '</div>';
+        app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname || "") + ' · ' + chip(session.status) + '</p></div></div><section class="card"><h2>Session closed</h2><p>This session is ' + escapeHtml(session.status) + '. The ledger is no longer available. Persona, documents, notes, the timeline, and evidence stay on this workspace.</p></section>' + toolsBlock() + personaBlock(false) + documentsBlock() + notesBlock(true) + evidenceBlock() + portalEventsBlock() + exportBlock() + timelineBlock() + '</div>';
         document.getElementById("back").onclick = loadHome;
         bindNotes();
         bindEvidence();
@@ -606,6 +677,8 @@ export function dashboardHtml(): string {
       app.innerHTML = '<div class="stack"><p><button class="btn btn-quiet" id="back" type="button">Back to console</button></p><div class="row"><div class="grow"><h1>Session workspace</h1><p class="muted">' + escapeHtml(session.institutionName || "Hearthwell Credit Union") + ' · ' + escapeHtml(session.hostname) + ' · ' + chip(session.status) + '</p></div><button class="btn btn-secondary" id="revoke" type="button">Revoke session</button></div>' +
         revokeBlock +
         toolsBlock() +
+        personaBlock(true) +
+        documentsBlock() +
         (state.unlockUrl ? '<section class="card"><h2>Unlock link</h2><p>Open this once on the machine that has the hosts file. The link works a single time.</p><p class="unlock-url"><a href="' + escapeHtml(state.unlockUrl) + '">' + escapeHtml(state.unlockUrl) + '</a></p><div class="row"><button class="btn btn-secondary" id="copy-unlock" type="button">Copy unlock link</button></div><p class="muted">Portal member number: ' + escapeHtml(ledger.member.memberNumber) + '. Any password is accepted after unlock.</p></section>' : '<section class="card"><h2>Unlock link</h2><p class="muted">The original unlock link is shown only when the session is created or reminted.</p><button class="btn btn-secondary" id="remint" type="button">Issue a new unlock link</button></section>') +
         '<section class="card"><h2>Hosts file</h2><p>Map the Hearthwell hostnames on the bait machine only. Download the helper for that computer, then run it.</p><div class="row"><a class="btn btn-secondary" href="' + helper("windows") + '">Download Windows helper</a><a class="btn btn-secondary" href="' + helper("macos") + '">Download macOS helper</a><a class="btn btn-secondary" href="' + helper("linux") + '">Download Linux helper</a></div><p class="muted" style="margin-top:16px">Windows: run the PowerShell file as Administrator. macOS and Linux: run <code>sudo bash backfire-hosts.sh</code>.</p></section>' +
         notesBlock(false) +
@@ -613,10 +686,11 @@ export function dashboardHtml(): string {
         portalEventsBlock() +
         exportBlock() +
         timelineBlock() +
-        '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the Hearthwell portal after unlock.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
+        '<section class="card"><h2>Fake ledger</h2><p class="muted">These values appear in the Hearthwell portal after unlock. Member name and number come from the persona kit and update it when you save.</p><form id="ledger-form"><div class="grid-2"><label><span>Member name</span><input name="displayName" value="' + escapeHtml(ledger.member.displayName) + '" required></label><label class="field-short"><span>Member number</span><input name="memberNumber" value="' + escapeHtml(ledger.member.memberNumber) + '" required></label></div><h2>Accounts</h2>' + accounts + '<h2>Transactions</h2>' + (txs || '<p class="muted">No transactions yet.</p>') + '<div class="row"><button class="btn btn-secondary" id="add-tx" type="button">Add transaction</button><button class="btn btn-primary" type="submit">Save ledger</button></div><p class="error" id="ledger-error" hidden></p><p class="ok" id="ledger-ok" hidden></p></form></section></div>';
       document.getElementById("back").onclick = loadHome;
       bindNotes();
       bindEvidence();
+      bindPersona();
       const copyUnlock = document.getElementById("copy-unlock");
       if (copyUnlock) copyUnlock.onclick = async function () {
         try {
