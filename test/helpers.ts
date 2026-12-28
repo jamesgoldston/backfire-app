@@ -8,11 +8,20 @@ export const PORTAL_WWW_ORIGIN = "https://www.hearthwellcu.com";
 export const FUTURE_PORTAL_ORIGIN = "https://hearthwellcu.com";
 export const COPPERVALE_ORIGIN = "https://coppervale.backfire.app";
 export const WISPWELL_ORIGIN = "https://wispwell.backfire.app";
-export const HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwell.backfire.app";
-export const HEARTHWELL_HELP_ORIGIN = "https://help.hearthwell.backfire.app";
-export const COPPERVALE_MAIL_ORIGIN = "https://mail.coppervale.backfire.app";
-export const WISPWELL_HELP_ORIGIN = "https://help.wispwell.backfire.app";
-export const FUTURE_HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwellcu.com";
+export const REMOVED_MAIL_HELP_ORIGINS = [
+  "https://mail.hearthwell.backfire.app",
+  "https://help.hearthwell.backfire.app",
+  "https://mail.coppervale.backfire.app",
+  "https://help.coppervale.backfire.app",
+  "https://mail.wispwell.backfire.app",
+  "https://help.wispwell.backfire.app",
+  "https://mail.hearthwellcu.com",
+  "https://help.hearthwellcu.com",
+  "https://mail.coppervalecu.com",
+  "https://help.coppervalecu.com",
+  "https://mail.wispwellbank.com",
+  "https://help.wispwellbank.com",
+];
 export const TEST_PASSWORD = "password-12";
 
 let ipCounter = 1;

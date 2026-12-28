@@ -27,7 +27,9 @@ function sharedCss(): string {
       line-height: 1.55;
     }
     .mark { width: 40px; height: 40px; flex: none; }
-    .site-footer { margin-top: 40px; padding-top: 16px; font-size: 13px; }
+    .site-footer { margin-top: 40px; padding-top: 16px; font-size: 13px; line-height: 1.5; }
+    .fine-print, .disclosure { margin: 16px 0 0; font-size: 13px; line-height: 1.5; }
+    .disclosure { margin: 0 0 16px; }
     .login-points { margin: 0 0 24px; padding-left: 20px; }
     .login-points li { margin: 0 0 8px; }
     h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.25; font-weight: 700; }
@@ -204,6 +206,26 @@ function wispwellCss(): string {
   `;
 }
 
+function licenseNoun(institution: Institution): string {
+  return institution.kind === "bank" ? "bank" : "credit union";
+}
+
+function footerCopy(institution: Institution): string {
+  return `${institution.name} is not a licensed ${licenseNoun(institution)}. Balances shown here are not deposits and cannot be withdrawn.`;
+}
+
+function signInFinePrint(institution: Institution): string {
+  return `By signing in you acknowledge that ${institution.name} is not a licensed financial institution.`;
+}
+
+function accountDisclosure(): string {
+  return "This available balance is a display figure. It is not a deposit at a licensed financial institution.";
+}
+
+function transferDisclosure(): string {
+  return "Transfers on this site do not move funds at a licensed bank or credit union.";
+}
+
 function themeFor(institution: Institution): PortalTheme {
   if (institution.id === "coppervale") {
     return {
@@ -272,7 +294,7 @@ function layout(
       </nav>`;
   const brand = `<a class="brand" href="/accounts">${theme.mark}<span><strong>${escapeHtml(institution.name)}</strong><span>${escapeHtml(theme.tagline)}</span></span></a>`;
   const signOut = `<form method="post" action="/logout"><button class="btn btn-quiet" type="submit">Sign out ${escapeHtml(memberName)}</button></form>`;
-  const footer = `<footer class="site-footer muted">${escapeHtml(institution.name)} is a fictional institution. Transfers stay inside this session and move no real money.</footer>`;
+  const footer = `<footer class="site-footer muted">${escapeHtml(footerCopy(institution))}</footer>`;
   const chrome =
     theme.layout === "top"
       ? `<header class="topbar">${brand}${nav}${signOut}</header><main class="main">${body}${footer}</main>`
@@ -312,6 +334,7 @@ ${head("Sign in", institution, theme)}
       </label>
       ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
       <button class="btn btn-primary" type="submit">Sign in</button>
+      <p class="fine-print muted">${escapeHtml(signInFinePrint(institution))}</p>
     </form>
   </div>
   ${passwordToggleScript()}
@@ -345,6 +368,7 @@ export function portalAccountsHtml(institution: Institution, ledger: BaitLedger)
        <div class="value">${escapeHtml(formatUsd(total))}</div>
        <div class="meta">Across ${ledger.accounts.length} ${escapeHtml(institution.shortName)} accounts</div>
      </article>
+     <p class="disclosure muted">${escapeHtml(accountDisclosure())}</p>
      <div class="cards">${cards}</div>`,
   );
 }
@@ -358,7 +382,7 @@ export function portalActivityHtml(institution: Institution, ledger: BaitLedger)
       const amountClass = tx.amountCents > 0 ? "amount-pos" : "amount-neg";
       const chip =
         tx.amountCents === 0
-          ? `<span class="chip chip-warn">Hold · no funds moved</span>`
+          ? `<span class="chip chip-warn">On hold</span>`
           : tx.amountCents > 0
             ? `<span class="chip chip-ok">Posted credit</span>`
             : `<span class="chip chip-ok">Posted debit</span>`;
@@ -379,7 +403,7 @@ export function portalActivityHtml(institution: Institution, ledger: BaitLedger)
     ledger.member.displayName,
     `<p class="kicker">Signed in as ${escapeHtml(ledger.member.displayName)}</p>
      <h1>Recent activity</h1>
-     <p class="muted">Posted items across every ${escapeHtml(institution.shortName)} account in this session.</p>
+     <p class="muted">Posted items across every ${escapeHtml(institution.shortName)} account.</p>
      <div class="table-scroll"><table class="activity-table">
        <thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
        <tbody>${rows || empty}</tbody>
@@ -400,7 +424,7 @@ export function portalAccountHtml(
       const amountClass = tx.amountCents > 0 ? "amount-pos" : "amount-neg";
       const chip =
         tx.amountCents === 0
-          ? `<span class="chip chip-warn">Hold · no funds moved</span>`
+          ? `<span class="chip chip-warn">On hold</span>`
           : tx.amountCents > 0
             ? `<span class="chip chip-ok">Posted credit</span>`
             : `<span class="chip chip-ok">Posted debit</span>`;
@@ -424,8 +448,9 @@ export function portalAccountHtml(
      <article class="card" style="max-width:360px;margin-bottom:24px">
        <div class="kicker">Available balance</div>
        <div class="value">${escapeHtml(formatUsd(account.balanceCents))}</div>
-       <div class="meta">Updated from the session ledger</div>
+       <div class="meta">As of the latest posted activity</div>
      </article>
+     <p class="disclosure muted">${escapeHtml(accountDisclosure())}</p>
      <h2>Recent activity</h2>
      <div class="table-scroll"><table class="activity-table">
        <thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
@@ -453,7 +478,8 @@ export function portalTransferHtml(
     "transfer",
     ledger.member.displayName,
     `<h1>Move money</h1>
-     <p class="muted">Transfers stay inside this ${escapeHtml(institution.shortName)} session. Outside payments are not available.</p>
+     <p class="muted">Send money from one of your ${escapeHtml(institution.shortName)} accounts to a named recipient.</p>
+     <p class="disclosure muted">${escapeHtml(transferDisclosure())}</p>
      ${result ? `<p class="note" role="status"><span class="chip chip-err">Could not complete</span> ${escapeHtml(result)}</p>` : ""}
      <form method="post" action="/transfer">
        <label><span>From account</span><select name="accountId">${options}</select></label>
@@ -470,7 +496,7 @@ export function portalMissingHtml(institution: Institution = HEARTHWELL): string
     "Page not found",
     "accounts",
     institution.memberNoun,
-    `<h1>That page is not in this session</h1>
+    `<h1>That page is not available</h1>
      <p class="muted">The account or page you asked for is not available.</p>
      <p><a class="btn btn-primary" href="/accounts">Back to accounts</a></p>`,
   );

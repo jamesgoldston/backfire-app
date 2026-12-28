@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DASHBOARD_ORIGIN,
   FUTURE_PORTAL_ORIGIN,
-  HEARTHWELL_MAIL_ORIGIN,
   PORTAL_APEX_ORIGIN,
   PORTAL_ORIGIN,
   PORTAL_WWW_ORIGIN,
@@ -57,7 +56,7 @@ describe("Phase 1 portal gate", () => {
     const failed = await portalLogin("nobody", "wrong-password");
     expect(failed.status).toBe(401);
     const failedHtml = await failed.text();
-    expect(failedHtml).toContain("does not match this session");
+    expect(failedHtml).toContain("The username or password is incorrect.");
     expect(failedHtml).toContain('value="nobody"');
 
     const futureLogin = await portalGet("/", undefined, FUTURE_PORTAL_ORIGIN);
@@ -80,7 +79,7 @@ describe("Phase 1 portal gate", () => {
 
     const failed = await portalLogin(session.bankUsername, "wrong-password");
     expect(failed.status).toBe(401);
-    expect(await failed.text()).toContain("does not match this session");
+    expect(await failed.text()).toContain("The username or password is incorrect.");
 
     await expectBlank404(
       await workerFetch(`${PORTAL_ORIGIN}/unlock?token=not-the-real-token`, {
@@ -129,10 +128,6 @@ describe("Phase 1 portal gate", () => {
     const activity = await portalGet("/activity", portalCookie);
     expect(activity.status).toBe(200);
     expect(await activity.text()).toContain("Recent activity");
-
-    const mailLogin = await portalGet("/", portalCookie, HEARTHWELL_MAIL_ORIGIN);
-    expect(mailLogin.status).toBe(200);
-    expect(await mailLogin.text()).toContain("Hearthwell Inbox");
 
     const futureLogin = await portalGet("/", undefined, FUTURE_PORTAL_ORIGIN);
     expect(futureLogin.status).toBe(200);

@@ -58,7 +58,7 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Persona kit");
     expect(html).toContain("Bait documents");
     expect(html).toContain("not valid identity documents");
-    expect(html).toContain("bait sites");
+    expect(html).toContain("persona kits are available");
     expect(html).toContain("Portal event log");
     expect(html).toContain("Bank sign-in");
     expect(html).not.toContain("Unlock link");
@@ -81,10 +81,7 @@ describe("Operator console catalog and workspace", () => {
       name: "Fake institution",
       availability: "available",
     });
-    expect(body.tools.find((tool) => tool.id === "bait-sites")).toMatchObject({
-      name: "Bait sites",
-      availability: "available",
-    });
+    expect(body.tools.find((tool) => tool.id === "bait-sites")).toBeUndefined();
     expect(body.tools.find((tool) => tool.id === "evidence")).toMatchObject({
       name: "Evidence capture",
       availability: "available",
@@ -93,7 +90,7 @@ describe("Operator console catalog and workspace", () => {
       name: "Persona kit",
       availability: "available",
     });
-    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(4);
+    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(3);
   });
 
   it("rejects unauthenticated catalog, notes, and workspace reads", async () => {
@@ -118,14 +115,10 @@ describe("Session notes, timeline, and tenant isolation", () => {
     const created = await getWorkspace(user.cookie, session.sessionId);
     expect(created.status).toBe(200);
     const createdBody = created.body as Workspace;
-    expect(createdBody.tools).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ toolId: "fake-institution", kind: "fake-institution", status: "attached" }),
-        expect.objectContaining({ toolId: "bait-webmail", kind: "bait-webmail", status: "attached" }),
-        expect.objectContaining({ toolId: "bait-support", kind: "bait-support", status: "attached" }),
-      ]),
-    );
-    expect(createdBody.tools).toHaveLength(3);
+    expect(createdBody.tools).toEqual([
+      expect.objectContaining({ toolId: "fake-institution", kind: "fake-institution", status: "attached" }),
+    ]);
+    expect(createdBody.tools).toHaveLength(1);
     expect(createdBody.timeline.map((event) => event.kind)).toEqual(["session_created"]);
     expect(createdBody.notes).toEqual([]);
 

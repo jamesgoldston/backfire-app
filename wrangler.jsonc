@@ -6,14 +6,8 @@
     { "pattern": "backfire.app", "custom_domain": true },
     { "pattern": "www.backfire.app", "custom_domain": true },
     { "pattern": "hearthwell.backfire.app", "custom_domain": true },
-    { "pattern": "mail.hearthwell.backfire.app", "custom_domain": true },
-    { "pattern": "help.hearthwell.backfire.app", "custom_domain": true },
     { "pattern": "coppervale.backfire.app", "custom_domain": true },
-    { "pattern": "mail.coppervale.backfire.app", "custom_domain": true },
-    { "pattern": "help.coppervale.backfire.app", "custom_domain": true },
-    { "pattern": "wispwell.backfire.app", "custom_domain": true },
-    { "pattern": "mail.wispwell.backfire.app", "custom_domain": true },
-    { "pattern": "help.wispwell.backfire.app", "custom_domain": true }
+    { "pattern": "wispwell.backfire.app", "custom_domain": true }
   ],
   "compatibility_date": "2026-12-27",
   "upload_source_maps": true,

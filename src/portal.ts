@@ -6,7 +6,6 @@ import { htmlResponse, readForm } from "./html";
 import { requestHost } from "./hosts";
 import { blankNotFound, clientIp } from "./http";
 import {
-  baitSiteKind,
   getInstitution,
   HEARTHWELL,
   institutionForHost,
@@ -21,25 +20,11 @@ import {
   portalMissingHtml,
   portalTransferHtml,
 } from "./ui/portal-view";
-import {
-  seedMail,
-  webmailComposeHtml,
-  webmailInboxHtml,
-  webmailLoginHtml,
-  webmailMissingHtml,
-} from "./ui/webmail-view";
-import {
-  seedTickets,
-  supportHomeHtml,
-  supportLoginHtml,
-  supportMissingHtml,
-  supportNewTicketHtml,
-  supportTicketHtml,
-} from "./ui/support-view";
 import type { AppEnv, BaitLedger } from "./types";
 
 const LOGIN_LIMIT = 20;
 const LOGIN_WINDOW_MS = 60_000;
+const LOGIN_MISMATCH = "The username or password is incorrect.";
 
 function directory(env: AppEnv) {
   return env.DIRECTORY.getByName("global");
@@ -76,246 +61,6 @@ function institutionFromSession(institutionId: string, host: string): Institutio
   return getInstitution(institutionId) ?? institutionForHost(host) ?? HEARTHWELL;
 }
 
-function loginPageForSite(site: "portal" | "mail" | "help" | null, institution: Institution, error?: string, username = ""): string {
-  if (site === "mail") {
-    return webmailLoginHtml(institution, error, username);
-  }
-  if (site === "help") {
-    return supportLoginHtml(institution, error, username);
-  }
-  return portalLoginHtml(institution, error, username);
-}
-
-async function handleMail(
-  request: Request,
-  env: AppEnv,
-  sessionId: string,
-  institution: Institution,
-  ledger: BaitLedger,
-  signedIn: boolean,
-): Promise<Response> {
-  const url = new URL(request.url);
-  const session = baitSession(env, sessionId);
-  const messages = seedMail(institution, ledger, Date.now());
-
-  if (url.pathname === "/login" && request.method === "POST") {
-    const form = await readForm(request);
-    const username = (form.get("username") ?? "").trim();
-    const password = form.get("password") ?? "";
-    if (!username || !password) {
-      return htmlResponse(webmailLoginHtml(institution, "Enter the username and password."), 400);
-    }
-    if (!(await session.verifyBankLogin(username, password))) {
-      await recordPortalEvent(env, sessionId, {
-        kind: "login_failed",
-        path: "/login",
-        summary: "Inbox login failed",
-      });
-      return htmlResponse(webmailLoginHtml(institution, "That username or password does not match this session."), 401);
-    }
-    await session.setPortalSignedIn(true);
-    await recordPortalEvent(env, sessionId, {
-      kind: "login",
-      path: "/login",
-      summary: "Inbox login",
-    });
-    return redirect("/");
-  }
-
-  if (url.pathname === "/logout" && request.method === "POST") {
-    await session.setPortalSignedIn(false);
-    await recordPortalEvent(env, sessionId, {
-      kind: "logout",
-      path: "/logout",
-      summary: "Inbox logout",
-    });
-    return redirect("/");
-  }
-
-  if (!signedIn) {
-    if (url.pathname === "/" || url.pathname === "/login") {
-      await recordPortalEvent(env, sessionId, {
-        kind: "page_view",
-        path: url.pathname,
-        summary: "Viewed inbox sign-in",
-      });
-      return htmlResponse(webmailLoginHtml(institution));
-    }
-    return redirect("/");
-  }
-
-  if (url.pathname === "/" || url.pathname === "/inbox") {
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: url.pathname,
-      summary: "Viewed member inbox",
-    });
-    return htmlResponse(webmailInboxHtml(institution, ledger, messages));
-  }
-
-  const messageMatch = url.pathname.match(/^\/messages\/([^/]+)$/);
-  if (messageMatch && request.method === "GET") {
-    const messageId = decodeURIComponent(messageMatch[1] ?? "");
-    const message = messages.find((item) => item.id === messageId);
-    if (!message) {
-      return htmlResponse(webmailMissingHtml(institution, ledger), 404);
-    }
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: url.pathname,
-      summary: `Viewed inbox message ${message.subject}`,
-    });
-    return htmlResponse(webmailInboxHtml(institution, ledger, messages, message.id));
-  }
-
-  if (url.pathname === "/compose" && request.method === "GET") {
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: "/compose",
-      summary: "Viewed inbox compose",
-    });
-    return htmlResponse(webmailComposeHtml(institution, ledger));
-  }
-
-  if (url.pathname === "/compose" && request.method === "POST") {
-    const form = await readForm(request);
-    const to = (form.get("to") ?? "").trim();
-    const subject = (form.get("subject") ?? "").trim();
-    const body = (form.get("body") ?? "").trim();
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: "/compose",
-      summary: `Inbox send to ${to || "recipient"} stayed in session`,
-    });
-    return htmlResponse(
-      webmailComposeHtml(
-        institution,
-        ledger,
-        `${institution.shortName} could not send this message. Nothing left the bait session.`,
-        { to, subject, body },
-      ),
-    );
-  }
-
-  return htmlResponse(webmailMissingHtml(institution, ledger), 404);
-}
-
-async function handleSupport(
-  request: Request,
-  env: AppEnv,
-  sessionId: string,
-  institution: Institution,
-  ledger: BaitLedger,
-  signedIn: boolean,
-): Promise<Response> {
-  const url = new URL(request.url);
-  const session = baitSession(env, sessionId);
-  const tickets = seedTickets(institution, ledger, Date.now());
-
-  if (url.pathname === "/login" && request.method === "POST") {
-    const form = await readForm(request);
-    const username = (form.get("username") ?? "").trim();
-    const password = form.get("password") ?? "";
-    if (!username || !password) {
-      return htmlResponse(supportLoginHtml(institution, "Enter the username and password."), 400);
-    }
-    if (!(await session.verifyBankLogin(username, password))) {
-      await recordPortalEvent(env, sessionId, {
-        kind: "login_failed",
-        path: "/login",
-        summary: "Support desk login failed",
-      });
-      return htmlResponse(
-        supportLoginHtml(institution, "That username or password does not match this session."),
-        401,
-      );
-    }
-    await session.setPortalSignedIn(true);
-    await recordPortalEvent(env, sessionId, {
-      kind: "login",
-      path: "/login",
-      summary: "Support desk login",
-    });
-    return redirect("/");
-  }
-
-  if (url.pathname === "/logout" && request.method === "POST") {
-    await session.setPortalSignedIn(false);
-    await recordPortalEvent(env, sessionId, {
-      kind: "logout",
-      path: "/logout",
-      summary: "Support desk logout",
-    });
-    return redirect("/");
-  }
-
-  if (!signedIn) {
-    if (url.pathname === "/" || url.pathname === "/login") {
-      await recordPortalEvent(env, sessionId, {
-        kind: "page_view",
-        path: url.pathname,
-        summary: "Viewed support desk sign-in",
-      });
-      return htmlResponse(supportLoginHtml(institution));
-    }
-    return redirect("/");
-  }
-
-  if (url.pathname === "/") {
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: "/",
-      summary: "Viewed support tickets",
-    });
-    return htmlResponse(supportHomeHtml(institution, ledger, tickets));
-  }
-
-  if (url.pathname === "/tickets/new" && request.method === "GET") {
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: "/tickets/new",
-      summary: "Viewed new support ticket",
-    });
-    return htmlResponse(supportNewTicketHtml(institution, ledger));
-  }
-
-  if (url.pathname === "/tickets/new" && request.method === "POST") {
-    const form = await readForm(request);
-    const subject = (form.get("subject") ?? "").trim();
-    const body = (form.get("body") ?? "").trim();
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: "/tickets/new",
-      summary: `Support ticket stayed in session: ${subject || "untitled"}`,
-    });
-    return htmlResponse(
-      supportNewTicketHtml(
-        institution,
-        ledger,
-        `${institution.shortName} kept this ticket in the bait session. No outside desk was contacted.`,
-        { subject, body },
-      ),
-    );
-  }
-
-  const ticketMatch = url.pathname.match(/^\/tickets\/([^/]+)$/);
-  if (ticketMatch && request.method === "GET") {
-    const ticketId = decodeURIComponent(ticketMatch[1] ?? "");
-    const ticket = tickets.find((item) => item.id === ticketId);
-    if (!ticket) {
-      return htmlResponse(supportMissingHtml(institution, ledger), 404);
-    }
-    await recordPortalEvent(env, sessionId, {
-      kind: "page_view",
-      path: url.pathname,
-      summary: `Viewed support ticket ${ticket.id}`,
-    });
-    return htmlResponse(supportTicketHtml(institution, ledger, ticket));
-  }
-
-  return htmlResponse(supportMissingHtml(institution, ledger), 404);
-}
-
 async function handleInstitutionPortal(
   request: Request,
   env: AppEnv,
@@ -340,10 +85,7 @@ async function handleInstitutionPortal(
         path: "/login",
         summary: "Portal login failed",
       });
-      return htmlResponse(
-        portalLoginHtml(institution, "That username or password does not match this session."),
-        401,
-      );
+      return htmlResponse(portalLoginHtml(institution, LOGIN_MISMATCH), 401);
     }
     await session.setPortalSignedIn(true);
     await recordPortalEvent(env, sessionId, {
@@ -483,7 +225,6 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
   const institution = mapped
     ? institutionFromSession(mapped.meta.institutionId, host)
     : hostInstitution;
-  const site = baitSiteKind(host);
 
   if (url.pathname === "/login" && request.method === "POST") {
     const allowed = await directory(env).consumeRateLimit(
@@ -501,7 +242,7 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
     const username = (form.get("username") ?? "").trim();
     const password = form.get("password") ?? "";
     if (!username || !password) {
-      return htmlResponse(loginPageForSite(site, institution, "Enter the username and password.", username), 400);
+      return htmlResponse(portalLoginHtml(institution, "Enter the username and password.", username), 400);
     }
     const session = mapped ? baitSession(env, mapped.record.sessionId) : null;
     if (!mapped || !session || !(await session.verifyBankLogin(username, password))) {
@@ -512,10 +253,7 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
           summary: "Portal login failed",
         });
       }
-      return htmlResponse(
-        loginPageForSite(site, institution, "That username or password does not match this session.", username),
-        401,
-      );
+      return htmlResponse(portalLoginHtml(institution, LOGIN_MISMATCH, username), 401);
     }
     await recordPortalEvent(env, mapped.record.sessionId, {
       kind: "login",
@@ -528,13 +266,13 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
       host,
       mapped.record.sessionId,
       mapped.meta.expiresAt,
-      site === "portal" || !site ? "/accounts" : "/",
+      "/accounts",
     );
   }
 
   if (!mapped) {
     if (url.pathname === "/" || url.pathname === "/login") {
-      return htmlResponse(loginPageForSite(site, institution));
+      return htmlResponse(portalLoginHtml(institution));
     }
     return redirect("/");
   }
@@ -554,18 +292,12 @@ export async function handlePortal(request: Request, env: AppEnv): Promise<Respo
       await recordPortalEvent(env, mapped.record.sessionId, {
         kind: "page_view",
         path: url.pathname,
-        summary: site === "mail" ? "Viewed inbox sign-in" : site === "help" ? "Viewed support desk sign-in" : "Viewed portal sign-in",
+        summary: "Viewed portal sign-in",
       });
-      return htmlResponse(loginPageForSite(site, institution));
+      return htmlResponse(portalLoginHtml(institution));
     }
     return redirect("/");
   }
 
-  if (site === "mail") {
-    return handleMail(request, env, mapped.record.sessionId, institution, ledger, true);
-  }
-  if (site === "help") {
-    return handleSupport(request, env, mapped.record.sessionId, institution, ledger, true);
-  }
   return handleInstitutionPortal(request, env, mapped.record.sessionId, institution, ledger, true);
 }
