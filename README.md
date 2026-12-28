@@ -8,7 +8,7 @@ Baiters sign in on `backfire.app`, start a session, and unlock a fictional bank 
 
 This repository was reset for the SaaS. The previous Android TV app, rebrand scripts, APK portal, and media site are gone.
 
-Worker scaffolding, auth, the dashboard, and the first institution portal are later work. Phase 1 ships accounts, bait sessions, and the Hearthwell Credit Union template.
+The TypeScript Worker, Wrangler config, and SQLite Durable Object bindings are in place. Auth, the dashboard, and the first institution portal are later work. Phase 1 ships accounts, bait sessions, and the Hearthwell Credit Union template.
 
 ## Surfaces
 
