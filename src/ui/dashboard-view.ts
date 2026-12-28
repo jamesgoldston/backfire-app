@@ -75,7 +75,9 @@ export function dashboardHtml(): string {
     .ok { color: var(--ok); font-weight: 600; }
     table { width: 100%; border-collapse: collapse; }
     .table-scroll { width: 100%; overflow-x: auto; }
-    th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+    th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .user-table { min-width: 720px; }
+    .user-table td.num, .user-table th.num, .user-table .row-actions, .user-table .btn { white-space: nowrap; }
     th { color: var(--muted); font-size: 13px; font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
@@ -341,7 +343,7 @@ export function dashboardHtml(): string {
         }
         return '<tr><td>' + escapeHtml(user.email) + '<div class="muted">' + escapeHtml(user.role === "admin" ? "Admin" : "Member") + '</div></td><td>' + userChip(user) + '</td><td>' + sessionText + '</td><td class="num">' + escapeHtml(new Date(user.createdAt).toLocaleDateString()) + '</td><td class="row-actions">' + action + '</td></tr>';
       }).join("");
-      return '<section class="card" id="user-management"><h2>User management</h2><p class="muted">Disable a member to stop new sign-ins and revoke their bait sessions. You cannot disable your own account.</p>' + confirm + '<div class="table-scroll"><table><thead><tr><th>User</th><th>Status</th><th>Bait sessions</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+      return '<section class="card" id="user-management"><h2>User management</h2><p class="muted">Disable a member to stop new sign-ins and revoke their bait sessions. You cannot disable your own account.</p>' + confirm + '<div class="table-scroll"><table class="user-table"><thead><tr><th>User</th><th>Status</th><th>Bait sessions</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
     }
 
     function bindAdminUsers() {
