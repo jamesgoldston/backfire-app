@@ -71,6 +71,9 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Type a name or generate one");
     expect(html).toContain("Windows bait machine");
     expect(html).toContain("A number provider is not connected.");
+    expect(html).toContain('class="session-table"');
+    expect(html).toContain(".user-table { min-width: 0; }");
+    expect(html).toContain(".session-table, .session-table tbody, .session-table tr, .session-table td { display: block; width: 100%; }");
   });
 
   it("lists Fake institution as the first available bait tool", async () => {

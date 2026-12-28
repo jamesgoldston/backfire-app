@@ -103,8 +103,10 @@ export function dashboardHtml(): string {
     table { width: 100%; border-collapse: collapse; }
     .table-scroll { width: 100%; overflow-x: auto; }
     th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
-    .user-table { min-width: 720px; }
+    .user-table { min-width: 0; }
     .user-table td.num, .user-table th.num, .user-table .btn { white-space: nowrap; }
+    .session-table td.num, .session-table .btn { white-space: nowrap; }
+    .session-table td.row-actions { width: 1%; }
     .cell-label { display: none; }
     .invite-code { font-size: 16px; font-weight: 600; color: var(--ink); word-break: break-all; }
     th { color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -169,7 +171,13 @@ export function dashboardHtml(): string {
       .user-table td { border: 0; padding: 4px 0; text-align: left; white-space: normal; }
       .user-table td.num, .user-table td.row-actions { text-align: left; }
       .user-table .btn { white-space: normal; }
-      .user-table .cell-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+      .user-table .cell-label, .session-table .cell-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+      .session-table, .session-table tbody, .session-table tr, .session-table td { display: block; width: 100%; }
+      .session-table thead { display: none; }
+      .session-table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+      .session-table td { border: 0; padding: 4px 0; text-align: left; white-space: normal; }
+      .session-table td.num, .session-table td.row-actions { text-align: left; width: auto; }
+      .session-table .btn { white-space: nowrap; }
       .doc-table td.file, .doc-table th.file { min-width: 0; }
       .doc-table .col-mark { display: none; }
       .doc-table .file-mark { display: inline; }
@@ -628,7 +636,7 @@ export function dashboardHtml(): string {
       const atCap = active >= maxActive;
       const availableTools = state.tools.filter(function (tool) { return tool.availability === "available"; }).length;
       const rows = state.sessions.map(function (session) {
-        return '<tr><td>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td>' + chip(session.status) + '</td><td class="num">' + escapeHtml(formatWhen(session.createdAt)) + '</td><td><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
+        return '<tr><td><span class="cell-label">Institution</span>' + escapeHtml(session.institutionName || session.institutionId) + '<div class="muted">' + escapeHtml(session.hostname || "") + '</div></td><td><span class="cell-label">Status</span>' + chip(session.status) + '</td><td class="num"><span class="cell-label">Created</span>' + escapeHtml(formatWhen(session.createdAt)) + '</td><td class="row-actions"><button class="btn btn-secondary" data-open="' + escapeHtml(session.sessionId) + '">Open workspace</button></td></tr>';
       }).join("");
       const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep a persona kit, notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
       const headerAction = state.sessions.length && !atCap ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
@@ -636,7 +644,7 @@ export function dashboardHtml(): string {
       const admin = state.user && state.user.role === "admin"
         ? '<div class="admin-grid">' + adminUsersSection() + adminInvitesSection() + '</div>' + adminAuditSection()
         : "";
-      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, numbers, and evidence stay private to your account.</p></div>' + headerAction + '</div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><div class="home-grid"><section class="card"><div class="row"><h2 class="grow">Sessions</h2></div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, persona kits, and phone numbers are available. The Windows bait machine can be requested on a session. It is not set up yet.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>' + admin + '</div>';
+      app.innerHTML = '<div class="stack"><div class="page-head"><div class="copy"><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Persona kits, notes, numbers, and evidence stay private to your account.</p></div>' + headerAction + '</div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + ' / ' + maxActive + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><div class="home-grid"><section class="card"><div class="row"><h2 class="grow">Sessions</h2></div>' + capNote + (state.sessions.length ? '<div class="table-scroll"><table class="session-table"><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution, evidence capture, persona kits, and phone numbers are available. The Windows bait machine can be requested on a session. It is not set up yet.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>' + admin + '</div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
