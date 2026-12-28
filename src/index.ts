@@ -17,7 +17,14 @@ import { handleHostsHelper } from "./hosts-helper";
 import { isDashboardHost, isPortalHost, requestHost } from "./hosts";
 import { htmlResponse } from "./html";
 import { blankNotFound, jsonError } from "./http";
-import { handleDownloadDocument, handleUpdatePersona } from "./persona";
+import {
+  handleGenerateNumber,
+  handleInboundSms,
+  handleListNumbers,
+  handleListSessionSms,
+  handleSendSessionSms,
+} from "./numbers";
+import { handleDownloadDocument, handleGeneratePersona, handleUpdatePersona } from "./persona";
 import { handlePortal } from "./portal";
 import {
   handleAddNote,
@@ -75,7 +82,7 @@ function matchSessionPath(
     };
   }
   const match = pathname.match(
-    /^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|credentials|notes|evidence|export|persona))?$/,
+    /^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|credentials|notes|evidence|export|persona|sms))?$/,
   );
   if (!match) {
     return null;
@@ -123,6 +130,18 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
   if (request.method === "GET" && pathname === "/api/tools") {
     return handleListTools(request, env);
   }
+  if (request.method === "GET" && pathname === "/api/persona/generate") {
+    return handleGeneratePersona(request, env);
+  }
+  if (request.method === "GET" && pathname === "/api/numbers") {
+    return handleListNumbers(request, env);
+  }
+  if (request.method === "POST" && pathname === "/api/numbers") {
+    return handleGenerateNumber(request, env);
+  }
+  if (request.method === "POST" && pathname === "/api/provider/sms") {
+    return handleInboundSms(request, env);
+  }
   if (request.method === "POST" && pathname === "/api/sessions") {
     return handleCreateSession(request, env);
   }
@@ -158,6 +177,12 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
     }
     if (request.method === "PUT" && sessionPath.action === "persona") {
       return handleUpdatePersona(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "GET" && sessionPath.action === "sms") {
+      return handleListSessionSms(request, env, sessionPath.sessionId);
+    }
+    if (request.method === "POST" && sessionPath.action === "sms") {
+      return handleSendSessionSms(request, env, sessionPath.sessionId);
     }
     if (request.method === "GET" && sessionPath.action === "document-item" && sessionPath.documentKind) {
       return handleDownloadDocument(request, env, sessionPath.sessionId, sessionPath.documentKind);

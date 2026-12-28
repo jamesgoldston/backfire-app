@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type {
   AuthSessionRecord,
+  OwnedPhoneNumber,
   SessionIndexEntry,
   SessionStatus,
   UserProfile,
@@ -29,6 +30,26 @@ type SessionRow = {
   created_at: number;
   expires_at: number;
 };
+
+type NumberRow = {
+  number_id: string;
+  e164: string;
+  display_number: string;
+  status: "assigned" | "released";
+  session_id: string | null;
+  created_at: number;
+};
+
+function mapNumber(row: NumberRow): OwnedPhoneNumber {
+  return {
+    numberId: row.number_id,
+    e164: row.e164,
+    displayNumber: row.display_number,
+    status: row.status,
+    sessionId: row.session_id,
+    createdAt: row.created_at,
+  };
+}
 
 function mapProfile(row: ProfileRow): UserProfile {
   return {
@@ -76,6 +97,14 @@ export class UserAccount extends DurableObject<Env> {
         );
         CREATE TABLE IF NOT EXISTS usage (
           storage_bytes INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS numbers_index (
+          number_id TEXT PRIMARY KEY,
+          e164 TEXT NOT NULL UNIQUE,
+          display_number TEXT NOT NULL,
+          status TEXT NOT NULL,
+          session_id TEXT,
+          created_at INTEGER NOT NULL
         );
       `);
     });
@@ -237,5 +266,66 @@ export class UserAccount extends DurableObject<Env> {
   async setSessionStatus(sessionId: string, status: SessionStatus): Promise<SessionIndexEntry | null> {
     this.ctx.storage.sql.exec("UPDATE sessions_index SET status = ? WHERE session_id = ?", status, sessionId);
     return this.getSession(sessionId);
+  }
+
+  async addNumber(entry: OwnedPhoneNumber): Promise<OwnedPhoneNumber> {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO numbers_index (number_id, e164, display_number, status, session_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      entry.numberId,
+      entry.e164,
+      entry.displayNumber,
+      entry.status,
+      entry.sessionId,
+      entry.createdAt,
+    );
+    return entry;
+  }
+
+  async listNumbers(): Promise<OwnedPhoneNumber[]> {
+    return this.ctx.storage.sql
+      .exec<NumberRow>(
+        `SELECT number_id, e164, display_number, status, session_id, created_at
+         FROM numbers_index ORDER BY created_at DESC`,
+      )
+      .toArray()
+      .map(mapNumber);
+  }
+
+  async getNumber(numberId: string): Promise<OwnedPhoneNumber | null> {
+    const row = this.ctx.storage.sql
+      .exec<NumberRow>(
+        `SELECT number_id, e164, display_number, status, session_id, created_at
+         FROM numbers_index WHERE number_id = ?`,
+        numberId,
+      )
+      .toArray()[0];
+    return row ? mapNumber(row) : null;
+  }
+
+  async countNumbers(): Promise<number> {
+    return (
+      this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM numbers_index").toArray()[0]?.n ?? 0
+    );
+  }
+
+  async assignNumberToSession(numberId: string, sessionId: string): Promise<OwnedPhoneNumber | null> {
+    const current = await this.getNumber(numberId);
+    if (!current) {
+      return null;
+    }
+    this.ctx.storage.sql.exec(
+      "UPDATE numbers_index SET session_id = ?, status = 'assigned' WHERE number_id = ?",
+      sessionId,
+      numberId,
+    );
+    return this.getNumber(numberId);
+  }
+
+  async releaseNumberFromSession(sessionId: string): Promise<void> {
+    this.ctx.storage.sql.exec(
+      "UPDATE numbers_index SET session_id = NULL WHERE session_id = ?",
+      sessionId,
+    );
   }
 }

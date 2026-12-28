@@ -58,7 +58,7 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Persona kit");
     expect(html).toContain("Bait documents");
     expect(html).toContain("not valid identity documents");
-    expect(html).toContain("persona kits are available");
+    expect(html).toContain("persona kits, and phone numbers are available");
     expect(html).toContain("Portal event log");
     expect(html).toContain("Bank sign-in");
     expect(html).not.toContain("Unlock link");
@@ -67,6 +67,10 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("Invite codes");
     expect(html).toContain("Audit log");
     expect(html).toContain("Signup is invite-only");
+    expect(html).toContain("Generate persona");
+    expect(html).toContain("Type a name or generate one");
+    expect(html).toContain("Windows bait machine");
+    expect(html).toContain("A number provider is not connected.");
   });
 
   it("lists Fake institution as the first available bait tool", async () => {
@@ -90,7 +94,11 @@ describe("Operator console catalog and workspace", () => {
       name: "Persona kit",
       availability: "available",
     });
-    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(3);
+    expect(body.tools.find((tool) => tool.id === "phone-line")).toMatchObject({
+      name: "Phone number",
+      availability: "available",
+    });
+    expect(body.tools.filter((tool) => tool.availability === "available")).toHaveLength(4);
   });
 
   it("rejects unauthenticated catalog, notes, and workspace reads", async () => {

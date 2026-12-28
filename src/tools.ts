@@ -1,6 +1,8 @@
 import type { BaitToolCatalogItem } from "./types";
 
 export const FAKE_INSTITUTION_TOOL_ID = "fake-institution";
+export const BAIT_MACHINE_TOOL_ID = "machine";
+export const PHONE_LINE_TOOL_ID = "phone-line";
 
 export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
   {
@@ -24,13 +26,19 @@ export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
   {
     id: "calls",
     name: "Call handling",
-    summary: "Inbound bait numbers answered from the console. Not available in this console yet.",
+    summary: "Inbound bait numbers answered from the console. Voice calling is not available yet.",
     availability: "unavailable",
   },
   {
-    id: "machine",
+    id: PHONE_LINE_TOOL_ID,
+    name: "Phone number",
+    summary: "Assign a number this account owns, then keep SMS history on the session. Live send and receive stay blocked until a number provider is connected.",
+    availability: "available",
+  },
+  {
+    id: BAIT_MACHINE_TOOL_ID,
     name: "Bait machine",
-    summary: "Isolated Windows host the operator controls. Not available in this console yet.",
+    summary: "Optional Windows host for this session. The machine is not set up yet, and choosing it does not start a computer.",
     availability: "unavailable",
   },
 ];

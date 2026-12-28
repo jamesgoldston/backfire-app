@@ -24,6 +24,20 @@ type HostnameRow = {
   user_id: string;
 };
 
+type NumberMapRow = {
+  number_id: string;
+  e164: string;
+  user_id: string;
+  created_at: number;
+};
+
+export type DirectoryNumberRecord = {
+  numberId: string;
+  e164: string;
+  userId: string;
+  createdAt: number;
+};
+
 type RateLimitRow = {
   key: string;
   window_start: number;
@@ -129,6 +143,12 @@ export class Directory extends DurableObject<Env> {
           action TEXT NOT NULL,
           target TEXT NOT NULL,
           detail TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS phone_numbers (
+          number_id TEXT PRIMARY KEY,
+          e164 TEXT NOT NULL UNIQUE,
+          user_id TEXT NOT NULL,
+          created_at INTEGER NOT NULL
         );
       `);
     });
@@ -338,6 +358,61 @@ export class Directory extends DurableObject<Env> {
       )
       .toArray()
       .map(mapAudit);
+  }
+
+  async registerNumber(record: DirectoryNumberRecord): Promise<{ ok: true } | { ok: false; reason: "taken" }> {
+    try {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO phone_numbers (number_id, e164, user_id, created_at) VALUES (?, ?, ?, ?)",
+        record.numberId,
+        record.e164,
+        record.userId,
+        record.createdAt,
+      );
+      return { ok: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("UNIQUE") || message.includes("constraint")) {
+        return { ok: false, reason: "taken" };
+      }
+      throw error;
+    }
+  }
+
+  async lookupNumberById(numberId: string): Promise<DirectoryNumberRecord | null> {
+    const row = this.ctx.storage.sql
+      .exec<NumberMapRow>(
+        "SELECT number_id, e164, user_id, created_at FROM phone_numbers WHERE number_id = ?",
+        numberId,
+      )
+      .toArray()[0];
+    if (!row) {
+      return null;
+    }
+    return {
+      numberId: row.number_id,
+      e164: row.e164,
+      userId: row.user_id,
+      createdAt: row.created_at,
+    };
+  }
+
+  async lookupNumberByE164(e164: string): Promise<DirectoryNumberRecord | null> {
+    const row = this.ctx.storage.sql
+      .exec<NumberMapRow>(
+        "SELECT number_id, e164, user_id, created_at FROM phone_numbers WHERE e164 = ?",
+        e164,
+      )
+      .toArray()[0];
+    if (!row) {
+      return null;
+    }
+    return {
+      numberId: row.number_id,
+      e164: row.e164,
+      userId: row.user_id,
+      createdAt: row.created_at,
+    };
   }
 
   async consumeRateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {

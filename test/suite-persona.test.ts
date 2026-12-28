@@ -64,19 +64,17 @@ const UPDATED_PERSONA: Persona = {
 };
 
 describe("Persona kits and fictional bait documents", () => {
-  it("seeds a session persona from the Hearthwell ledger", async () => {
+  it("seeds a generated session persona and ledger identity", async () => {
     const { user, session } = await startOwnedSession("persona-seed@example.com");
     const workspace = await getWorkspace(user.cookie, session.sessionId);
-    expect(workspace.persona).toEqual({
-      displayName: "Avery Chen",
-      address: "418 Willow Court, Millhaven, OR 97000",
-      occupation: "Library clerk",
-      memberNumber: "HW-10482",
-      phoneAlias: "555-0148",
-    });
+    expect(workspace.persona?.displayName).toBeTruthy();
+    expect(workspace.persona?.address).toBeTruthy();
+    expect(workspace.persona?.occupation).toBeTruthy();
+    expect(workspace.persona?.memberNumber).toMatch(/^HW-\d{5}$/);
+    expect(workspace.persona?.phoneAlias).toMatch(/^555-01\d{2}$/);
     expect(workspace.ledger?.member).toEqual({
-      displayName: "Avery Chen",
-      memberNumber: "HW-10482",
+      displayName: workspace.persona?.displayName,
+      memberNumber: workspace.persona?.memberNumber,
     });
     expect(workspace.documents.map((item) => item.kind)).toEqual([
       "welcome",
@@ -139,9 +137,6 @@ describe("Persona kits and fictional bait documents", () => {
     expect(workspace.persona).toMatchObject({
       displayName: "Riley Moss",
       memberNumber: "HW-33001",
-      address: "418 Willow Court, Millhaven, OR 97000",
-      occupation: "Library clerk",
-      phoneAlias: "555-0148",
     });
   });
 
@@ -209,7 +204,7 @@ describe("Persona kits and fictional bait documents", () => {
     expect(stolenDownload.status).toBe(404);
 
     const ownerView = await getWorkspace(owner.user.cookie, owner.session.sessionId);
-    expect(ownerView.persona?.displayName).toBe("Avery Chen");
+    expect(ownerView.persona?.displayName).toBeTruthy();
   });
 
   it("does not serve persona documents on the portal host", async () => {
@@ -231,7 +226,7 @@ describe("Persona kits and fictional bait documents", () => {
     const workspace = await getWorkspace(user.cookie, session.sessionId);
     expect(workspace.session.status).toBe("revoked");
     expect(workspace.ledger).toBeNull();
-    expect(workspace.persona?.displayName).toBe("Avery Chen");
+    expect(workspace.persona?.displayName).toBeTruthy();
     expect(workspace.documents).toHaveLength(4);
 
     const download = await workerFetch(

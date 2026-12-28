@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { hashToken, randomToken, tokensMatch, verifyPassword } from "./crypto";
-import { FAKE_INSTITUTION_TOOL_ID } from "./tools";
+import { BAIT_MACHINE_TOOL_ID, FAKE_INSTITUTION_TOOL_ID, PHONE_LINE_TOOL_ID } from "./tools";
 import type {
   BaitLedger,
   BaitSessionMeta,
@@ -17,6 +17,9 @@ import type {
   SessionStatus,
   SessionTool,
   SessionToolStatus,
+  SmsDirection,
+  SmsMessage,
+  SmsMessageStatus,
   TimelineEvent,
   TimelineKind,
 } from "./types";
@@ -104,6 +107,16 @@ type PersonaRow = {
   occupation: string;
   member_number: string;
   phone_alias: string;
+};
+
+type SmsRow = {
+  message_id: string;
+  created_at: number;
+  direction: SmsDirection;
+  from_number: string;
+  to_number: string;
+  body: string;
+  status: SmsMessageStatus;
 };
 
 export type StoredEvidence = EvidenceItem & { r2Key: string };
@@ -201,6 +214,15 @@ export class BaitSession extends DurableObject<Env> {
           member_number TEXT NOT NULL,
           phone_alias TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS sms_messages (
+          message_id TEXT PRIMARY KEY,
+          created_at INTEGER NOT NULL,
+          direction TEXT NOT NULL,
+          from_number TEXT NOT NULL,
+          to_number TEXT NOT NULL,
+          body TEXT NOT NULL,
+          status TEXT NOT NULL
+        );
       `);
       this.ensureCredentialColumns();
     });
@@ -283,6 +305,38 @@ export class BaitSession extends DurableObject<Env> {
     );
   }
 
+  private attachMachineTool(status: SessionToolStatus): void {
+    this.ctx.storage.sql.exec(
+      `INSERT OR REPLACE INTO tools (tool_id, kind, status, config_json)
+       VALUES (?, ?, ?, ?)`,
+      BAIT_MACHINE_TOOL_ID,
+      BAIT_MACHINE_TOOL_ID,
+      status,
+      JSON.stringify({
+        requested: true,
+        running: false,
+        setup: "not_configured",
+        summary: "Windows bait machine is not set up. No machine is running.",
+      }),
+    );
+  }
+
+  private attachPhoneTool(
+    numberId: string,
+    e164: string,
+    displayNumber: string,
+    status: SessionToolStatus,
+  ): void {
+    this.ctx.storage.sql.exec(
+      `INSERT OR REPLACE INTO tools (tool_id, kind, status, config_json)
+       VALUES (?, ?, ?, ?)`,
+      PHONE_LINE_TOOL_ID,
+      PHONE_LINE_TOOL_ID,
+      status,
+      JSON.stringify({ numberId, e164, displayNumber }),
+    );
+  }
+
   private ensureWorkspace(row: MetaRow): void {
     const toolCount =
       this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM tools").toArray()[0]?.n ?? 0;
@@ -327,6 +381,9 @@ export class BaitSession extends DurableObject<Env> {
     createdAt: number;
     expiresAt: number;
     ledger: SeedLedger;
+    persona?: SessionPersona;
+    useMachine?: boolean;
+    phoneNumber?: { numberId: string; e164: string; displayNumber: string };
   }): Promise<BaitSessionMeta> {
     this.ctx.storage.sql.exec(
       `INSERT INTO meta (
@@ -370,9 +427,28 @@ export class BaitSession extends DurableObject<Env> {
         tx.balanceAfterCents,
       );
     }
-    this.writePersona(seedSessionPersona(input.ledger.member));
+    const persona = input.persona ?? seedSessionPersona(input.ledger.member);
+    this.writePersona(persona);
+    this.syncLedgerIdentity(persona.displayName, persona.memberNumber);
     this.attachInstitutionTool(input.institutionId, input.hostname, "attached");
     this.appendTimeline("session_created", "Session created", input.createdAt);
+    if (input.useMachine) {
+      this.attachMachineTool("not_setup");
+      this.appendTimeline("machine_requested", "Windows bait machine requested. No machine is running.", input.createdAt);
+    }
+    if (input.phoneNumber) {
+      this.attachPhoneTool(
+        input.phoneNumber.numberId,
+        input.phoneNumber.e164,
+        input.phoneNumber.displayNumber,
+        "attached",
+      );
+      this.appendTimeline(
+        "number_assigned",
+        `Phone number ${input.phoneNumber.displayNumber} assigned to this session`,
+        input.createdAt,
+      );
+    }
     await this.ctx.storage.setAlarm(input.expiresAt);
     return {
       sessionId: input.sessionId,
@@ -546,6 +622,7 @@ export class BaitSession extends DurableObject<Env> {
     }
     await this.env.DIRECTORY.getByName("global").unregisterSessionHostnames(current.session_id);
     await this.env.USER_ACCOUNT.getByName(current.user_id).setSessionStatus(current.session_id, "expired");
+    await this.env.USER_ACCOUNT.getByName(current.user_id).releaseNumberFromSession(current.session_id);
   }
 
   async updateLedger(ledger: BaitLedger): Promise<BaitLedger | null> {
@@ -883,6 +960,77 @@ export class BaitSession extends DurableObject<Env> {
       path: input.path,
       summary: input.summary,
     };
+  }
+
+  async listSms(): Promise<SmsMessage[]> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return [];
+    }
+    return this.ctx.storage.sql
+      .exec<SmsRow>(
+        `SELECT message_id, created_at, direction, from_number, to_number, body, status
+         FROM sms_messages ORDER BY created_at ASC, message_id ASC`,
+      )
+      .toArray()
+      .map((row) => ({
+        messageId: row.message_id,
+        createdAt: row.created_at,
+        direction: row.direction,
+        fromNumber: row.from_number,
+        toNumber: row.to_number,
+        body: row.body,
+        status: row.status,
+      }));
+  }
+
+  async addSms(input: {
+    direction: SmsDirection;
+    fromNumber: string;
+    toNumber: string;
+    body: string;
+    status: SmsMessageStatus;
+  }): Promise<SmsMessage | null> {
+    const meta = await this.getMeta();
+    if (!meta) {
+      return null;
+    }
+    const message: SmsMessage = {
+      messageId: crypto.randomUUID(),
+      createdAt: Date.now(),
+      direction: input.direction,
+      fromNumber: input.fromNumber,
+      toNumber: input.toNumber,
+      body: input.body,
+      status: input.status,
+    };
+    this.ctx.storage.sql.exec(
+      `INSERT INTO sms_messages (message_id, created_at, direction, from_number, to_number, body, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      message.messageId,
+      message.createdAt,
+      message.direction,
+      message.fromNumber,
+      message.toNumber,
+      message.body,
+      message.status,
+    );
+    return message;
+  }
+
+  async assignedPhone(): Promise<{ numberId: string; e164: string; displayNumber: string } | null> {
+    const tools = await this.listTools();
+    const phone = tools.find((tool) => tool.kind === PHONE_LINE_TOOL_ID);
+    if (!phone) {
+      return null;
+    }
+    const numberId = typeof phone.config.numberId === "string" ? phone.config.numberId : "";
+    const e164 = typeof phone.config.e164 === "string" ? phone.config.e164 : "";
+    const displayNumber = typeof phone.config.displayNumber === "string" ? phone.config.displayNumber : "";
+    if (!numberId || !e164) {
+      return null;
+    }
+    return { numberId, e164, displayNumber: displayNumber || e164 };
   }
 
   async recordFailedTransfer(accountId: string, description: string): Promise<BaitLedger | null> {

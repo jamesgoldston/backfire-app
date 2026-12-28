@@ -108,10 +108,12 @@ describe("Phase 1 portal gate", () => {
     });
     const workspaceBody = (await workspace.json()) as {
       session: { bankUsername: string; bankPassword: string; hostname: string };
+      persona: { displayName: string };
     };
     expect(workspaceBody.session.bankUsername).toBe(session.bankUsername);
     expect(workspaceBody.session.bankPassword).toBe(session.bankPassword);
     expect(workspaceBody.session.hostname).toBe("hearthwell.backfire.app");
+    expect(workspaceBody.persona.displayName).toBeTruthy();
 
     const login = await portalLogin(session.bankUsername, session.bankPassword);
     expect(login.status).toBe(303);
@@ -122,7 +124,7 @@ describe("Phase 1 portal gate", () => {
     expect(accounts.status).toBe(200);
     const accountsHtml = await accounts.text();
     expect(accountsHtml).toContain("Hearthwell Credit Union");
-    expect(accountsHtml).toContain("Avery Chen");
+    expect(accountsHtml).toContain(workspaceBody.persona.displayName);
     expect(accountsHtml).toContain("Everyday Checking");
 
     const activity = await portalGet("/activity", portalCookie);
@@ -145,7 +147,7 @@ describe("Phase 1 session isolation", () => {
     const bodyA = (await ledgerA.json()) as {
       ledger: { member: { displayName: string; memberNumber: string } };
     };
-    expect(bodyA.ledger.member.displayName).toBe("Avery Chen");
+    expect(bodyA.ledger.member.displayName).toBeTruthy();
 
     const userB = await signup("session-b@example.com");
     const stolen = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${sessionA.session.sessionId}`, {
@@ -208,7 +210,7 @@ describe("Phase 1 session isolation", () => {
     expect(staleHome.status).toBe(200);
     const staleHtml = await staleHome.text();
     expect(staleHtml).toContain("Member sign in");
-    expect(staleHtml).not.toContain("Avery Chen");
+    expect(staleHtml).not.toContain(bodyA.ledger.member.displayName);
     expect(staleHtml).not.toContain("Blair Ortiz");
 
     const portalCookieB = await signInPortal(sessionB.bankUsername, sessionB.bankPassword);
@@ -217,7 +219,7 @@ describe("Phase 1 session isolation", () => {
     const htmlB = await accountsB.text();
     expect(htmlB).toContain("Blair Ortiz");
     expect(htmlB).toContain("Session B Checking");
-    expect(htmlB).not.toContain("Avery Chen");
+    expect(htmlB).not.toContain(bodyA.ledger.member.displayName);
     expect(htmlB).not.toContain("Everyday Checking");
 
     const stillStolen = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${sessionB.sessionId}`, {

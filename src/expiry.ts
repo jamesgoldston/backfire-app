@@ -14,4 +14,5 @@ export async function syncExpiredSession(env: AppEnv, meta: BaitSessionMeta): Pr
   }
   await userAccount(env, meta.userId).setSessionStatus(meta.sessionId, "expired");
   await directory(env).unregisterSessionHostnames(meta.sessionId);
+  await userAccount(env, meta.userId).releaseNumberFromSession(meta.sessionId);
 }

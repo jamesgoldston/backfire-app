@@ -97,7 +97,7 @@ describe("Coppervale and Wispwell sign-in", () => {
   });
 
   it("shows Coppervale after a correct username and password and keeps the dashboard off that host", async () => {
-    const { session } = await startOwnedSession("coppervale@example.com", "coppervale");
+    const { user, session } = await startOwnedSession("coppervale@example.com", "coppervale");
     expect(session.hostname).toBe("coppervale.backfire.app");
     expect(session.bankUsername).toBeTruthy();
     expect(JSON.stringify(session)).not.toContain("unlock");
@@ -121,7 +121,11 @@ describe("Coppervale and Wispwell sign-in", () => {
     const accounts = await portalGet("/accounts", portalCookie, COPPERVALE_ORIGIN);
     expect(accounts.status).toBe(200);
     const accountsHtml = await accounts.text();
-    expect(accountsHtml).toContain("Jordan Hale");
+    const coppervaleWorkspace = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${session.sessionId}`, {
+      cookie: user.cookie,
+    });
+    const coppervaleBody = (await coppervaleWorkspace.json()) as { persona: { displayName: string } };
+    expect(accountsHtml).toContain(coppervaleBody.persona.displayName);
     expect(accountsHtml).toContain("Copper Checking");
     expect(accountsHtml).not.toContain("Everyday Checking");
     expectWhiteLabelBankHtml(accountsHtml, "Coppervale Credit Union");
@@ -135,7 +139,7 @@ describe("Coppervale and Wispwell sign-in", () => {
   });
 
   it("shows Wispwell Bank after a correct username and password", async () => {
-    const { session } = await startOwnedSession("wispwell@example.com", "wispwell");
+    const { user, session } = await startOwnedSession("wispwell@example.com", "wispwell");
     expect(session.hostname).toBe("wispwell.backfire.app");
     const loginPage = await portalGet("/", undefined, WISPWELL_ORIGIN);
     expect(loginPage.status).toBe(200);
@@ -149,7 +153,11 @@ describe("Coppervale and Wispwell sign-in", () => {
     const accounts = await portalGet("/accounts", portalCookie, WISPWELL_ORIGIN);
     expect(accounts.status).toBe(200);
     const accountsHtml = await accounts.text();
-    expect(accountsHtml).toContain("Morgan Ellis");
+    const wispwellWorkspace = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${session.sessionId}`, {
+      cookie: user.cookie,
+    });
+    const wispwellBody = (await wispwellWorkspace.json()) as { persona: { displayName: string } };
+    expect(accountsHtml).toContain(wispwellBody.persona.displayName);
     expect(accountsHtml).toContain("Primary Checking");
     expect(accountsHtml).toContain(
       "Wispwell Bank is not a licensed bank. Balances shown here are not deposits and cannot be withdrawn.",
@@ -226,9 +234,13 @@ describe("Institution session isolation", () => {
     const hearthwell = await startOwnedSession("parallel-hw@example.com", "hearthwell");
     const coppervale = await startOwnedSession("parallel-cv@example.com", "coppervale");
 
+    const hwWorkspace = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${hearthwell.session.sessionId}`, {
+      cookie: hearthwell.user.cookie,
+    });
+    const hwBody = (await hwWorkspace.json()) as { persona: { displayName: string } };
     const hwCookie = await signInPortal(hearthwell.session.bankUsername, hearthwell.session.bankPassword);
     const hwAccounts = await portalGet("/accounts", hwCookie);
-    expect(await hwAccounts.text()).toContain("Avery Chen");
+    expect(await hwAccounts.text()).toContain(hwBody.persona.displayName);
 
     const cvCookie = await signInPortal(
       coppervale.session.bankUsername,
@@ -236,9 +248,13 @@ describe("Institution session isolation", () => {
       COPPERVALE_ORIGIN,
     );
     const cvAccounts = await portalGet("/accounts", cvCookie, COPPERVALE_ORIGIN);
+    const cvWorkspace = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${coppervale.session.sessionId}`, {
+      cookie: coppervale.user.cookie,
+    });
+    const cvBody = (await cvWorkspace.json()) as { persona: { displayName: string } };
     const cvHtml = await cvAccounts.text();
-    expect(cvHtml).toContain("Jordan Hale");
-    expect(cvHtml).not.toContain("Avery Chen");
+    expect(cvHtml).toContain(cvBody.persona.displayName);
+    expect(cvHtml).not.toContain(hwBody.persona.displayName);
 
     const welcome = await workerFetch(
       `${DASHBOARD_ORIGIN}/api/sessions/${coppervale.session.sessionId}/documents/welcome`,

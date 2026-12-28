@@ -1,4 +1,4 @@
-import { MAX_ACTIVE_SESSIONS_PER_USER, MAX_STORAGE_BYTES_PER_USER } from "./caps";
+import { MAX_ACTIVE_SESSIONS_PER_USER, MAX_PHONE_NUMBERS_PER_USER, MAX_STORAGE_BYTES_PER_USER } from "./caps";
 import { hashPassword, hashToken, randomToken, verifyPassword } from "./crypto";
 import {
   clearDashboardCookie,
@@ -221,9 +221,10 @@ export async function handleMe(request: Request, env: AppEnv): Promise<Response>
     return authed;
   }
   const account = userAccount(env, authed.profile.userId);
-  const [activeSessions, storageBytes] = await Promise.all([
+  const [activeSessions, storageBytes, phoneNumbers] = await Promise.all([
     account.countActiveSessions(),
     account.getStorageBytes(),
+    account.countNumbers(),
   ]);
   return json({
     user: publicUser(authed.profile),
@@ -232,6 +233,8 @@ export async function handleMe(request: Request, env: AppEnv): Promise<Response>
       maxActiveSessions: MAX_ACTIVE_SESSIONS_PER_USER,
       storageBytes,
       maxStorageBytes: MAX_STORAGE_BYTES_PER_USER,
+      phoneNumbers,
+      maxPhoneNumbers: MAX_PHONE_NUMBERS_PER_USER,
     },
   });
 }

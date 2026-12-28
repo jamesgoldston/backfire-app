@@ -83,6 +83,8 @@ export type TimelineKind =
   | "ledger_edit"
   | "persona_edit"
   | "evidence_added"
+  | "number_assigned"
+  | "machine_requested"
   | "session_expired"
   | "session_revoked";
 
@@ -167,7 +169,7 @@ export type TimelineEvent = {
   summary: string;
 };
 
-export type SessionToolStatus = "attached" | "revoked";
+export type SessionToolStatus = "attached" | "revoked" | "not_setup";
 
 export type SessionTool = {
   toolId: string;
@@ -187,6 +189,43 @@ export type BaitToolCatalogItem = {
 
 export type SeedLedger = BaitLedger;
 
+export type OwnedPhoneNumber = {
+  numberId: string;
+  e164: string;
+  displayNumber: string;
+  status: "assigned" | "released";
+  sessionId: string | null;
+  createdAt: number;
+};
+
+export type SmsDirection = "outbound" | "inbound";
+
+export type SmsMessageStatus = "blocked" | "queued" | "sent" | "received" | "failed";
+
+export type SmsMessage = {
+  messageId: string;
+  createdAt: number;
+  direction: SmsDirection;
+  fromNumber: string;
+  toNumber: string;
+  body: string;
+  status: SmsMessageStatus;
+};
+
+export type NumberProviderStatus = {
+  connected: boolean;
+  providerId: string | null;
+  message: string;
+};
+
 export type AppEnv = Env & {
   ASSETS?: R2Bucket;
+  BULKVS_API_USERNAME?: string;
+  BULKVS_API_PASSWORD?: string;
+  BULKVS_API_KEY?: string;
+  LIVEKIT_API_KEY?: string;
+  LIVEKIT_API_SECRET?: string;
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_AUTH_TOKEN?: string;
+  NUMBER_PROVIDER?: string;
 };
