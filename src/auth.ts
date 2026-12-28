@@ -20,6 +20,7 @@ import type { AppEnv, UserProfile } from "./types";
 
 const LOGIN_LIMIT = 10;
 const LOGIN_WINDOW_MS = 60_000;
+export const DESIGNATED_ADMIN_EMAIL = "james@goldston.net";
 
 export type AuthedUser = {
   profile: UserProfile;
@@ -34,58 +35,26 @@ function userAccount(env: AppEnv, userId: string) {
   return env.USER_ACCOUNT.getByName(userId);
 }
 
-export async function ensureBootstrapAdmin(env: AppEnv): Promise<void> {
-  const emailRaw = env.ADMIN_BOOTSTRAP_EMAIL?.trim() ?? "";
-  const password = env.ADMIN_BOOTSTRAP_PASSWORD ?? "";
-  if (!emailRaw || !password) {
-    return;
-  }
-  const email = normalizeEmail(emailRaw);
-  if (!email || !validPassword(password)) {
-    console.error(JSON.stringify({ event: "admin_bootstrap_invalid_secret_shape" }));
-    return;
-  }
+async function setUserRole(env: AppEnv, userId: string, role: "user" | "admin"): Promise<void> {
+  await userAccount(env, userId).setRole(role);
+  await directory(env).updateUser(userId, { role });
+}
 
+export async function ensureDesignatedAdmin(env: AppEnv): Promise<void> {
   const dir = directory(env);
-  if (await dir.hasAdmin()) {
-    return;
+  const designated = await dir.lookupUserByEmail(DESIGNATED_ADMIN_EMAIL);
+  if (designated && designated.role !== "admin") {
+    await setUserRole(env, designated.userId, "admin");
+    console.log(JSON.stringify({ event: "designated_admin_promoted", userId: designated.userId }));
   }
 
-  const existing = await dir.lookupUserByEmail(email);
-  if (existing) {
-    await userAccount(env, existing.userId).setRole("admin");
-    await dir.updateUser(existing.userId, { role: "admin", status: "active" });
-    console.log(JSON.stringify({ event: "admin_bootstrap_promoted", userId: existing.userId }));
-    return;
-  }
-
-  const userId = crypto.randomUUID();
-  const createdAt = Date.now();
-  const passwordHash = await hashPassword(password);
-  const registered = await dir.registerUser({
-    email,
-    userId,
-    role: "admin",
-    status: "active",
-    createdAt,
-  });
-  if (!registered.ok) {
-    const raced = await dir.lookupUserByEmail(email);
-    if (raced && !(await dir.hasAdmin())) {
-      await userAccount(env, raced.userId).setRole("admin");
-      await dir.updateUser(raced.userId, { role: "admin", status: "active" });
+  const users = await dir.listUsers();
+  for (const user of users) {
+    if (user.email !== DESIGNATED_ADMIN_EMAIL && user.role === "admin") {
+      await setUserRole(env, user.userId, "user");
+      console.log(JSON.stringify({ event: "non_designated_admin_demoted", userId: user.userId }));
     }
-    return;
   }
-
-  await userAccount(env, userId).create({
-    userId,
-    email,
-    passwordHash,
-    role: "admin",
-    createdAt,
-  });
-  console.log(JSON.stringify({ event: "admin_bootstrap_created", userId }));
 }
 
 export async function requireUser(request: Request, env: AppEnv): Promise<AuthedUser | Response> {
@@ -159,10 +128,11 @@ export async function handleSignup(request: Request, env: AppEnv): Promise<Respo
   const userId = crypto.randomUUID();
   const createdAt = Date.now();
   const passwordHash = await hashPassword(password);
+  const role = email === DESIGNATED_ADMIN_EMAIL ? "admin" : "user";
   const registered = await directory(env).registerUser({
     email,
     userId,
-    role: "user",
+    role,
     status: "active",
     createdAt,
   });
@@ -174,7 +144,7 @@ export async function handleSignup(request: Request, env: AppEnv): Promise<Respo
     userId,
     email,
     passwordHash,
-    role: "user",
+    role,
     createdAt,
   });
   return issueDashboardSession(request, env, profile);

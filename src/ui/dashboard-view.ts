@@ -74,7 +74,8 @@ export function dashboardHtml(): string {
     .error { color: var(--err); font-weight: 600; }
     .ok { color: var(--ok); font-weight: 600; }
     table { width: 100%; border-collapse: collapse; }
-    th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .table-scroll { width: 100%; overflow-x: auto; }
+    th, td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
     th { color: var(--muted); font-size: 13px; font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
     .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
@@ -102,7 +103,9 @@ export function dashboardHtml(): string {
     .unlock-url { word-break: break-all; }
     .tx-row { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1.4fr 120px 120px auto; gap: 8px; margin-bottom: 8px; align-items: end; }
     .account-row { display: grid; grid-template-columns: 1fr 1fr 140px; gap: 8px; margin-bottom: 8px; }
-    .confirm { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
+    .confirm { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+    td.row-actions { text-align: right; }
+    .row-actions { display: flex; justify-content: flex-end; }
     .note { padding: 12px 0; border-bottom: 1px solid var(--line); }
     .note:last-child { border-bottom: 0; padding-bottom: 0; }
     .timeline { list-style: none; margin: 0; padding: 0; }
@@ -139,7 +142,10 @@ export function dashboardHtml(): string {
       evidence: [],
       portalEvents: [],
       unlockUrl: "",
-      confirmRevoke: false
+      confirmRevoke: false,
+      adminUsers: [],
+      adminError: "",
+      confirmDisable: null
     };
 
     function escapeHtml(value) {
@@ -180,6 +186,7 @@ export function dashboardHtml(): string {
       document.getElementById("logout").onclick = async function () {
         await api("/api/logout", { method: "POST", body: "{}" });
         state.user = null; state.current = null; state.ledger = null;
+        state.adminUsers = []; state.adminError = ""; state.confirmDisable = null;
         renderAuth();
       };
     }
@@ -264,6 +271,30 @@ export function dashboardHtml(): string {
       state.sessions = sessions.data.sessions || [];
       state.institutions = institutions.data.institutions || [];
       state.tools = tools.data.tools || [];
+      state.adminError = "";
+      state.confirmDisable = null;
+      if (state.user && state.user.role === "admin") {
+        const users = await api("/api/admin/users");
+        if (users.response.status === 401) {
+          state.user = null;
+          renderAuth();
+          return;
+        }
+        if (!users.response.ok) {
+          state.adminUsers = [];
+          state.adminError = users.data.error || "Could not load member accounts.";
+        } else {
+          const listed = users.data.users || [];
+          state.adminUsers = await Promise.all(listed.map(async function (user) {
+            const detail = await api("/api/admin/users/" + encodeURIComponent(user.userId));
+            return Object.assign({}, user, {
+              sessions: detail.response.ok && detail.data.sessions ? detail.data.sessions : []
+            });
+          }));
+        }
+      } else {
+        state.adminUsers = [];
+      }
       renderHome();
     }
 
@@ -278,6 +309,77 @@ export function dashboardHtml(): string {
       }).join("");
     }
 
+    function userChip(user) {
+      if (user.status === "disabled") return '<span class="chip chip-err">Disabled</span>';
+      if (user.role === "admin") return '<span class="chip chip-warn">Admin</span>';
+      return '<span class="chip chip-ok">Active member</span>';
+    }
+
+    function adminUsersSection() {
+      if (!state.user || state.user.role !== "admin") return "";
+      const confirm = state.confirmDisable
+        ? '<div id="disable-confirm"><p>Disable ' + escapeHtml(state.confirmDisable.email) + '? The member will not be able to sign in, and active bait sessions will be revoked.</p><div class="confirm"><button class="btn btn-secondary" id="cancel-disable" type="button">Cancel</button><button class="btn btn-danger" id="confirm-disable" type="button">Disable account</button></div></div>'
+        : "";
+      if (state.adminError) {
+        return '<section class="card" id="user-management"><h2>User management</h2><p class="error">' + escapeHtml(state.adminError) + '</p><p class="muted">Refresh the console and try again.</p><button class="btn btn-secondary" id="retry-users" type="button">Reload accounts</button></section>';
+      }
+      if (!state.adminUsers.length) {
+        return '<section class="card" id="user-management"><h2>User management</h2><p>No member accounts yet.</p><p class="muted">New signups will appear here.</p></section>';
+      }
+      const rows = state.adminUsers.map(function (user) {
+        const sessions = user.sessions || [];
+        const sessionText = sessions.length
+          ? sessions.map(function (session) {
+              return escapeHtml(session.sessionId.slice(0, 8) + " · " + session.institutionId + " · " + session.status);
+            }).join("<br>")
+          : "None";
+        let action = '<span class="muted">Current account</span>';
+        if (user.userId !== state.user.userId) {
+          action = user.status === "disabled"
+            ? '<button class="btn btn-secondary" data-enable="' + escapeHtml(user.userId) + '">Enable account</button>'
+            : '<button class="btn btn-danger" data-disable="' + escapeHtml(user.userId) + '" data-email="' + escapeHtml(user.email) + '">Disable account</button>';
+        }
+        return '<tr><td>' + escapeHtml(user.email) + '<div class="muted">' + escapeHtml(user.role === "admin" ? "Admin" : "Member") + '</div></td><td>' + userChip(user) + '</td><td>' + sessionText + '</td><td class="num">' + escapeHtml(new Date(user.createdAt).toLocaleDateString()) + '</td><td class="row-actions">' + action + '</td></tr>';
+      }).join("");
+      return '<section class="card" id="user-management"><h2>User management</h2><p class="muted">Disable a member to stop new sign-ins and revoke their bait sessions. You cannot disable your own account.</p>' + confirm + '<div class="table-scroll"><table><thead><tr><th>User</th><th>Status</th><th>Bait sessions</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+    }
+
+    function bindAdminUsers() {
+      const retry = document.getElementById("retry-users");
+      if (retry) retry.onclick = loadHome;
+      const cancel = document.getElementById("cancel-disable");
+      if (cancel) cancel.onclick = function () { state.confirmDisable = null; renderHome(); };
+      const confirm = document.getElementById("confirm-disable");
+      if (confirm) confirm.onclick = async function () {
+        if (!state.confirmDisable) return;
+        const result = await api("/api/admin/users/" + encodeURIComponent(state.confirmDisable.userId) + "/disable", { method: "POST", body: "{}" });
+        if (!result.response.ok) {
+          state.adminError = result.data.error || "Could not disable that account.";
+          state.confirmDisable = null;
+          renderHome();
+          return;
+        }
+        await loadHome();
+      };
+      app.querySelectorAll("[data-disable]").forEach(function (button) {
+        button.onclick = function () {
+          state.confirmDisable = { userId: button.getAttribute("data-disable"), email: button.getAttribute("data-email") || "this account" };
+          renderHome();
+        };
+      });
+      app.querySelectorAll("[data-enable]").forEach(function (button) {
+        button.onclick = async function () {
+          const result = await api("/api/admin/users/" + encodeURIComponent(button.getAttribute("data-enable")) + "/enable", { method: "POST", body: "{}" });
+          if (!result.response.ok) {
+            state.adminError = result.data.error || "Could not enable that account.";
+            renderHome();
+            return;
+          }
+          await loadHome();
+        };
+      });
+    }
+
     function renderHome() {
       const active = state.sessions.filter(function (s) { return s.status === "active"; }).length;
       const availableTools = state.tools.filter(function (tool) { return tool.availability === "available"; }).length;
@@ -286,12 +388,13 @@ export function dashboardHtml(): string {
       }).join("");
       const empty = '<div><p>No bait sessions yet.</p><p class="muted">Start a session to attach Fake institution, then keep notes, evidence, and a timeline in the workspace.</p><button class="btn btn-primary" id="start-empty" type="button">Start a session</button></div>';
       const headerAction = state.sessions.length ? '<button class="btn btn-primary" id="start" type="button">Start a session</button>' : "";
-      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Notes and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution and evidence capture are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section></div>';
+      app.innerHTML = '<div class="stack"><div><h1>Operator console</h1><p class="muted">Start a session, attach a bait tool, and work from the session workspace. Notes and evidence stay private to your account.</p></div><div class="metrics"><article class="card metric"><div class="label">Active sessions</div><div class="value">' + active + '</div></article><article class="card metric"><div class="label">All sessions</div><div class="value">' + state.sessions.length + '</div></article><article class="card metric"><div class="label">Available tools</div><div class="value">' + availableTools + '</div></article></div><section class="card"><div class="row"><h2 class="grow">Sessions</h2>' + headerAction + '</div>' + (state.sessions.length ? '<div class="table-scroll"><table><thead><tr><th>Institution</th><th>Status</th><th class="num">Created</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : empty) + '</section><section class="card"><h2>Bait-tool catalog</h2><p class="muted">Fake institution and evidence capture are available. Other tools stay listed until they ship.</p><div class="catalog">' + catalogCards(false) + '</div></section>' + adminUsersSection() + '</div>';
       const start = document.getElementById("start") || document.getElementById("start-empty");
       if (start) start.onclick = renderStart;
       app.querySelectorAll("[data-open]").forEach(function (button) {
         button.onclick = function () { openSession(button.getAttribute("data-open")); };
       });
+      bindAdminUsers();
     }
 
     function renderStart() {

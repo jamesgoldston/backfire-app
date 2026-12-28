@@ -1,10 +1,9 @@
-import { adminViewHtml } from "./admin-view";
 import {
   handleAdminGetUser,
   handleAdminListUsers,
   handleAdminSetUserStatus,
 } from "./admin";
-import { ensureBootstrapAdmin, handleLogin, handleLogout, handleMe, handleSignup } from "./auth";
+import { ensureDesignatedAdmin, handleLogin, handleLogout, handleMe, handleSignup } from "./auth";
 import {
   handleDownloadEvidence,
   handleExportSession,
@@ -64,7 +63,7 @@ function matchSessionPath(
 }
 
 async function handleDashboard(request: Request, env: AppEnv): Promise<Response> {
-  await ensureBootstrapAdmin(env);
+  await ensureDesignatedAdmin(env);
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -74,10 +73,6 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
 
   if (request.method === "GET" && pathname === "/") {
     return htmlResponse(dashboardHtml());
-  }
-
-  if (request.method === "GET" && pathname === "/admin") {
-    return htmlResponse(adminViewHtml());
   }
 
   if (request.method === "GET" && pathname === "/helpers/hosts") {
