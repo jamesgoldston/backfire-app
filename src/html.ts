@@ -54,10 +54,3 @@ export function isLocalDashboardHost(hostname: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host.endsWith(".workers.dev");
 }
 
-export function portalUnlockUrl(request: Request, hostname: string, token: string): string {
-  const req = new URL(request.url);
-  const local = isLocalDashboardHost(req.hostname);
-  const protocol = local ? "http" : "https";
-  const port = local && req.port ? `:${req.port}` : "";
-  return `${protocol}://${hostname}${port}/unlock?token=${encodeURIComponent(token)}`;
-}

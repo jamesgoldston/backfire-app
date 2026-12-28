@@ -124,7 +124,7 @@ export function seedTickets(institution: Institution, ledger: BaitLedger, now: n
   ];
 }
 
-export function supportLoginHtml(institution: Institution, error?: string): string {
+export function supportLoginHtml(institution: Institution, error?: string, username = ""): string {
   return page(
     "Sign in",
     institution,
@@ -132,8 +132,8 @@ export function supportLoginHtml(institution: Institution, error?: string): stri
       <form class="login-card" method="post" action="/login">
         <p class="muted">${escapeHtml(institution.name)}</p>
         <h1>${escapeHtml(institution.shortName)} Help</h1>
-        <p class="muted">Open a ticket with the same ${escapeHtml(institution.idLabel.toLowerCase())} used on the portal.</p>
-        <label><span>${escapeHtml(institution.idLabel)}</span><input name="memberNumber" autocomplete="username" required></label>
+        <p class="muted">Open a ticket with the same username and password used on the portal.</p>
+        <label><span>Username</span><input name="username" autocomplete="username" value="${escapeHtml(username)}" required></label>
         <label><span>Password</span>
           <span class="password-row">
             <input id="password" name="password" type="password" autocomplete="current-password" required>

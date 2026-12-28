@@ -2,15 +2,17 @@ import { exports } from "cloudflare:workers";
 import { DESIGNATED_ADMIN_EMAIL } from "../src/auth";
 
 export const DASHBOARD_ORIGIN = "https://backfire.app";
-export const PORTAL_ORIGIN = "https://hearthwellcu.com";
-export const PORTAL_APEX_ORIGIN = "https://hearthwellcu.com";
+export const PORTAL_ORIGIN = "https://hearthwell.backfire.app";
+export const PORTAL_APEX_ORIGIN = "https://hearthwell.backfire.app";
 export const PORTAL_WWW_ORIGIN = "https://www.hearthwellcu.com";
-export const COPPERVALE_ORIGIN = "https://coppervalecu.com";
-export const WISPWELL_ORIGIN = "https://wispwellbank.com";
-export const HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwellcu.com";
-export const HEARTHWELL_HELP_ORIGIN = "https://help.hearthwellcu.com";
-export const COPPERVALE_MAIL_ORIGIN = "https://mail.coppervalecu.com";
-export const WISPWELL_HELP_ORIGIN = "https://help.wispwellbank.com";
+export const FUTURE_PORTAL_ORIGIN = "https://hearthwellcu.com";
+export const COPPERVALE_ORIGIN = "https://coppervale.backfire.app";
+export const WISPWELL_ORIGIN = "https://wispwell.backfire.app";
+export const HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwell.backfire.app";
+export const HEARTHWELL_HELP_ORIGIN = "https://help.hearthwell.backfire.app";
+export const COPPERVALE_MAIL_ORIGIN = "https://mail.coppervale.backfire.app";
+export const WISPWELL_HELP_ORIGIN = "https://help.wispwell.backfire.app";
+export const FUTURE_HEARTHWELL_MAIL_ORIGIN = "https://mail.hearthwellcu.com";
 export const TEST_PASSWORD = "password-12";
 
 let ipCounter = 1;
@@ -152,8 +154,9 @@ export async function createSession(
   institutionId = "hearthwell",
 ): Promise<{
   sessionId: string;
-  unlockToken: string;
-  unlockUrl: string;
+  bankUsername: string;
+  bankPassword: string;
+  hostname: string;
 }> {
   const response = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions`, {
     method: "POST",
@@ -165,8 +168,9 @@ export async function createSession(
   }
   return (await response.json()) as {
     sessionId: string;
-    unlockToken: string;
-    unlockUrl: string;
+    bankUsername: string;
+    bankPassword: string;
+    hostname: string;
   };
 }
 
@@ -181,17 +185,26 @@ export async function revokeSession(cookie: string, sessionId: string): Promise<
   }
 }
 
-export async function unlockPortal(unlockToken: string, origin = PORTAL_ORIGIN): Promise<string> {
-  const response = await workerFetch(`${origin}/unlock?token=${encodeURIComponent(unlockToken)}`, {
+export async function signInPortal(
+  username: string,
+  password: string,
+  origin = PORTAL_ORIGIN,
+): Promise<string> {
+  const response = await workerFetch(`${origin}/login`, {
+    method: "POST",
     redirect: "manual",
-    headers: { "cf-connecting-ip": nextIp() },
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      "cf-connecting-ip": nextIp(),
+    },
+    body: new URLSearchParams({ username, password }).toString(),
   });
-  if (response.status !== 302) {
-    throw new Error(`unlock failed: ${response.status} ${await response.text()}`);
+  if (response.status !== 303) {
+    throw new Error(`portal sign-in failed: ${response.status} ${await response.text()}`);
   }
   const token = cookieValue(response, "bf_portal");
   if (!token) {
-    throw new Error("unlock did not set a portal cookie");
+    throw new Error("portal sign-in did not set a portal cookie");
   }
   return `bf_portal=${token}`;
 }
@@ -205,19 +218,18 @@ export async function portalGet(path: string, cookie?: string, origin = PORTAL_O
 }
 
 export async function portalLogin(
-  cookie: string,
-  memberNumber: string,
+  username: string,
+  password: string,
   origin = PORTAL_ORIGIN,
 ): Promise<Response> {
   return workerFetch(`${origin}/login`, {
     method: "POST",
     redirect: "manual",
     headers: {
-      cookie,
       "content-type": "application/x-www-form-urlencoded",
       "cf-connecting-ip": nextIp(),
     },
-    body: new URLSearchParams({ memberNumber, password: "bait-password" }).toString(),
+    body: new URLSearchParams({ username, password }).toString(),
   });
 }
 

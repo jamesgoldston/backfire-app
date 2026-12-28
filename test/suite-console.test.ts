@@ -3,10 +3,9 @@ import {
   DASHBOARD_ORIGIN,
   createSession,
   jsonRequest,
-  portalLogin,
   revokeSession,
+  signInPortal,
   signup,
-  unlockPortal,
   workerFetch,
 } from "./helpers";
 
@@ -61,6 +60,8 @@ describe("Operator console catalog and workspace", () => {
     expect(html).toContain("not valid identity documents");
     expect(html).toContain("bait sites");
     expect(html).toContain("Portal event log");
+    expect(html).toContain("Bank sign-in");
+    expect(html).not.toContain("Unlock link");
     expect(html).toContain("Export session");
     expect(html).toContain("User management");
     expect(html).toContain("Invite codes");
@@ -111,7 +112,7 @@ describe("Operator console catalog and workspace", () => {
 });
 
 describe("Session notes, timeline, and tenant isolation", () => {
-  it("records create, unlock, portal login, ledger edit, and revoke", async () => {
+  it("records create, portal login, ledger edit, and revoke", async () => {
     const { user, session } = await startOwnedSession("timeline@example.com");
 
     const created = await getWorkspace(user.cookie, session.sessionId);
@@ -128,12 +129,7 @@ describe("Session notes, timeline, and tenant isolation", () => {
     expect(createdBody.timeline.map((event) => event.kind)).toEqual(["session_created"]);
     expect(createdBody.notes).toEqual([]);
 
-    const portalCookie = await unlockPortal(session.unlockToken);
-    const afterUnlock = (await getWorkspace(user.cookie, session.sessionId)).body as Workspace;
-    expect(afterUnlock.timeline.map((event) => event.kind)).toEqual(["session_created", "unlock_used"]);
-
-    const login = await portalLogin(portalCookie, "HW-10482");
-    expect(login.status).toBe(303);
+    await signInPortal(session.bankUsername, session.bankPassword);
 
     const ledgerSave = await jsonRequest(`${DASHBOARD_ORIGIN}/api/sessions/${session.sessionId}/ledger`, {
       method: "PUT",
@@ -156,7 +152,6 @@ describe("Session notes, timeline, and tenant isolation", () => {
     const afterWork = (await getWorkspace(user.cookie, session.sessionId)).body as Workspace;
     expect(afterWork.timeline.map((event) => event.kind)).toEqual([
       "session_created",
-      "unlock_used",
       "portal_login",
       "ledger_edit",
     ]);
@@ -170,7 +165,6 @@ describe("Session notes, timeline, and tenant isolation", () => {
     expect(revoked.tools.every((tool) => tool.status === "revoked")).toBe(true);
     expect(revoked.timeline.map((event) => event.kind)).toEqual([
       "session_created",
-      "unlock_used",
       "portal_login",
       "ledger_edit",
       "session_revoked",

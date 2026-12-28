@@ -1,5 +1,5 @@
-import { hashToken, randomToken } from "./crypto";
-import { portalUnlockUrl } from "./html";
+import { generateBankCredentials, validBankPassword, validBankUsername } from "./bank-credentials";
+import { hashPassword, hashToken, randomToken } from "./crypto";
 import { json, jsonError, readJson, readString, SESSION_TTL_MS, sameOrigin } from "./http";
 import {
   getInstitution,
@@ -42,7 +42,7 @@ function publicSession(meta: BaitSessionMeta, extra?: Record<string, unknown>) {
     status: meta.status,
     createdAt: meta.createdAt,
     expiresAt: meta.expiresAt,
-    unlockConsumed: meta.unlockConsumed,
+    bankUsername: meta.bankUsername,
     ...extra,
   };
 }
@@ -197,13 +197,24 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     await directory(env).unregisterSessionHostnames(mapped.sessionId);
   }
 
+  const requestedUsername = readString(body, "bankUsername")?.trim() ?? "";
+  const requestedPassword = readString(body, "bankPassword") ?? "";
+  const generated = generateBankCredentials(institution.id);
+  const bankUsername = requestedUsername || generated.username;
+  const bankPassword = requestedPassword || generated.password;
+  if (!validBankUsername(bankUsername)) {
+    return jsonError("Username must be 3 to 32 letters, numbers, dots, underscores, or hyphens", 400);
+  }
+  if (!validBankPassword(bankPassword)) {
+    return jsonError("Password must be 10 to 64 characters", 400);
+  }
+
   const sessionId = crypto.randomUUID();
   const createdAt = Date.now();
   const expiresAt = createdAt + SESSION_TTL_MS;
   const portalToken = randomToken();
-  const unlockToken = randomToken();
   const portalTokenHash = await hashToken(portalToken);
-  const unlockTokenHash = await hashToken(unlockToken);
+  const bankPasswordHash = await hashPassword(bankPassword);
 
   const meta = await baitSession(env, sessionId).create({
     sessionId,
@@ -211,7 +222,9 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     institutionId: institution.id,
     hostname: institution.primaryHostname,
     portalTokenHash,
-    unlockTokenHash,
+    bankUsername,
+    bankPassword,
+    bankPasswordHash,
     createdAt,
     expiresAt,
     ledger: seedInstitutionLedger(institution.id, createdAt),
@@ -236,12 +249,12 @@ export async function handleCreateSession(request: Request, env: AppEnv): Promis
     })),
   );
 
-  const unlockUrl = portalUnlockUrl(request, institution.primaryHostname, unlockToken);
   return json(
     publicSession(meta, {
-      unlockUrl,
-      unlockToken,
+      bankUsername,
+      bankPassword,
       institutionName: institution.name,
+      hostname: institution.primaryHostname,
     }),
     201,
   );
@@ -298,6 +311,7 @@ export async function handleGetSession(
   }
   const sessionDo = baitSession(env, sessionId);
   const ledger = owned.meta.status === "active" ? await sessionDo.getLedger() : null;
+  const credentials = owned.meta.status === "active" ? await sessionDo.getBankCredentials() : null;
   const institution = getInstitution(owned.meta.institutionId);
   const [notes, timeline, tools, captured, kit] = await Promise.all([
     sessionDo.listNotes(),
@@ -310,9 +324,11 @@ export async function handleGetSession(
     session: publicSession(owned.meta, {
       institutionName: institution?.name ?? owned.meta.institutionId,
       hostname: institution?.primaryHostname ?? owned.meta.hostname,
-      hostnames: institution?.hostnames ?? [owned.meta.hostname],
+      hostnames: institution?.currentHostnames ?? [owned.meta.hostname],
       mailHostname: institution?.mailHostname ?? "",
       helpHostname: institution?.helpHostname ?? "",
+      bankUsername: credentials?.username ?? owned.meta.bankUsername,
+      bankPassword: credentials?.password ?? "",
     }),
     ledger,
     persona: kit.persona,
@@ -390,7 +406,7 @@ export async function handleUpdateLedger(
   return json({ session: publicSession(owned.meta), ledger });
 }
 
-export async function handleRemintUnlock(
+export async function handleUpdateBankCredentials(
   request: Request,
   env: AppEnv,
   sessionId: string,
@@ -409,19 +425,31 @@ export async function handleRemintUnlock(
   if (owned.meta.status !== "active") {
     return jsonError("This session is no longer active", 409);
   }
-  const unlockToken = randomToken();
-  const meta = await baitSession(env, sessionId).remintUnlockToken(await hashToken(unlockToken));
+  const body = (await readJson(request)) ?? {};
+  const generate = body.generate === true;
+  const requestedUsername = readString(body, "bankUsername")?.trim() ?? "";
+  const requestedPassword = readString(body, "bankPassword") ?? "";
+  const generated = generateBankCredentials(owned.meta.institutionId);
+  const bankUsername = generate || !requestedUsername ? generated.username : requestedUsername;
+  const bankPassword = generate || !requestedPassword ? generated.password : requestedPassword;
+  if (!validBankUsername(bankUsername)) {
+    return jsonError("Username must be 3 to 32 letters, numbers, dots, underscores, or hyphens", 400);
+  }
+  if (!validBankPassword(bankPassword)) {
+    return jsonError("Password must be 10 to 64 characters", 400);
+  }
+  const meta = await baitSession(env, sessionId).setBankCredentials(
+    bankUsername,
+    bankPassword,
+    await hashPassword(bankPassword),
+  );
   if (!meta) {
-    return jsonError("Could not issue a new unlock link", 409);
+    return jsonError("Could not update the bank username and password", 409);
   }
   return json(
     publicSession(meta, {
-      unlockUrl: portalUnlockUrl(
-        request,
-        getInstitution(owned.meta.institutionId)?.primaryHostname ?? owned.meta.hostname,
-        unlockToken,
-      ),
-      unlockToken,
+      bankUsername,
+      bankPassword,
     }),
   );
 }

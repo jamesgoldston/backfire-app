@@ -122,7 +122,7 @@ export function seedMail(institution: Institution, ledger: BaitLedger, now: numb
   ];
 }
 
-export function webmailLoginHtml(institution: Institution, error?: string): string {
+export function webmailLoginHtml(institution: Institution, error?: string, username = ""): string {
   return page(
     "Sign in",
     institution,
@@ -130,8 +130,8 @@ export function webmailLoginHtml(institution: Institution, error?: string): stri
       <form class="login-card" method="post" action="/login">
         <p class="muted">${escapeHtml(institution.name)}</p>
         <h1>${escapeHtml(institution.shortName)} Inbox</h1>
-        <p class="muted">Sign in with the same ${escapeHtml(institution.idLabel.toLowerCase())} used on the portal.</p>
-        <label><span>${escapeHtml(institution.idLabel)}</span><input name="memberNumber" autocomplete="username" required></label>
+        <p class="muted">Sign in with the same username and password used on the portal.</p>
+        <label><span>Username</span><input name="username" autocomplete="username" value="${escapeHtml(username)}" required></label>
         <label><span>Password</span>
           <span class="password-row">
             <input id="password" name="password" type="password" autocomplete="current-password" required>

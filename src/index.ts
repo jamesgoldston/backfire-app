@@ -26,8 +26,8 @@ import {
   handleListInstitutions,
   handleListSessions,
   handleListTools,
-  handleRemintUnlock,
   handleRevokeSession,
+  handleUpdateBankCredentials,
   handleUpdateLedger,
 } from "./sessions";
 import { dashboardHtml } from "./ui/dashboard-view";
@@ -75,7 +75,7 @@ function matchSessionPath(
     };
   }
   const match = pathname.match(
-    /^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|unlock|notes|evidence|export|persona))?$/,
+    /^\/api\/sessions\/([^/]+)(?:\/(revoke|ledger|credentials|notes|evidence|export|persona))?$/,
   );
   if (!match) {
     return null;
@@ -141,8 +141,8 @@ async function handleDashboard(request: Request, env: AppEnv): Promise<Response>
     if (request.method === "PUT" && sessionPath.action === "ledger") {
       return handleUpdateLedger(request, env, sessionPath.sessionId);
     }
-    if (request.method === "POST" && sessionPath.action === "unlock") {
-      return handleRemintUnlock(request, env, sessionPath.sessionId);
+    if (request.method === "POST" && sessionPath.action === "credentials") {
+      return handleUpdateBankCredentials(request, env, sessionPath.sessionId);
     }
     if (request.method === "POST" && sessionPath.action === "notes") {
       return handleAddNote(request, env, sessionPath.sessionId);

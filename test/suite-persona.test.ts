@@ -2,13 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DASHBOARD_ORIGIN,
   createSession,
-  expectBlank404,
   jsonRequest,
   portalGet,
-  portalLogin,
   revokeSession,
+  signInPortal,
   signup,
-  unlockPortal,
   workerFetch,
 } from "./helpers";
 
@@ -112,9 +110,7 @@ describe("Persona kits and fictional bait documents", () => {
     expect(workspace.ledger?.member.memberNumber).toBe("HW-22019");
     expect(workspace.timeline.map((event) => event.kind)).toContain("persona_edit");
 
-    const portalCookie = await unlockPortal(session.unlockToken);
-    const login = await portalLogin(portalCookie, "HW-22019");
-    expect(login.status).toBe(303);
+    const portalCookie = await signInPortal(session.bankUsername, session.bankPassword);
     const accounts = await portalGet("/accounts", portalCookie);
     expect(accounts.status).toBe(200);
     expect(await accounts.text()).toContain("Jordan Hale");
@@ -218,8 +214,13 @@ describe("Persona kits and fictional bait documents", () => {
 
   it("does not serve persona documents on the portal host", async () => {
     const { session } = await startOwnedSession("persona-portal-host@example.com");
-    await expectBlank404(await portalGet(`/api/sessions/${session.sessionId}/documents/welcome`));
-    await expectBlank404(await portalGet(`/api/sessions/${session.sessionId}/persona`));
+    const documentOnPortal = await portalGet(`/api/sessions/${session.sessionId}/documents/welcome`);
+    expect(documentOnPortal.status).toBe(303);
+    expect(documentOnPortal.headers.get("location")).toBe("/");
+    expect(await documentOnPortal.text()).not.toContain("FICTIONAL BAIT DOCUMENT");
+    const personaOnPortal = await portalGet(`/api/sessions/${session.sessionId}/persona`);
+    expect(personaOnPortal.status).toBe(303);
+    expect(personaOnPortal.headers.get("location")).toBe("/");
   });
 
   it("keeps persona and documents readable after revoke and rejects further edits", async () => {

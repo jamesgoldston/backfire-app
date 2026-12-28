@@ -8,19 +8,19 @@ export const BAIT_TOOL_CATALOG: BaitToolCatalogItem[] = [
   {
     id: FAKE_INSTITUTION_TOOL_ID,
     name: "Fake institution",
-    summary: "Token-gated fictional portals for Hearthwell Credit Union, Coppervale Credit Union, and Wispwell Bank.",
+    summary: "Fictional portals for Hearthwell Credit Union, Coppervale Credit Union, and Wispwell Bank. Sign-in uses the session username and password.",
     availability: "available",
   },
   {
     id: "bait-sites",
     name: "Bait sites",
-    summary: "Token-gated fictional member inbox and support desk on the session institution zone.",
+    summary: "Fictional member inbox and support desk on the session institution hosts. They use the same username and password as the portal.",
     availability: "available",
   },
   {
     id: "evidence",
     name: "Evidence capture",
-    summary: "Upload screenshots, chat logs, and PDFs. Portal unlock, login, page views, and failed transfers are logged automatically.",
+    summary: "Upload screenshots, chat logs, and PDFs. Portal login, page views, and failed transfers are logged automatically.",
     availability: "available",
   },
   {
